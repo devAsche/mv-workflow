@@ -29,6 +29,8 @@
     var P = MVJOB.params, OFF = P.offset || 0, t0run = new Date().getTime();
     function T(t) { return t - OFF; }
     function out(name) { return MVJOB.outdir + "\\" + name; }
+    // _progress.txt: last step reached, so a crash or a hang still shows where AE stopped
+    function prog(s) { try { var f = new File(out("_progress.txt")); f.encoding = "UTF-8"; if (f.open("w")) { f.write(Math.round((new Date().getTime() - t0run) / 1000) + "s " + s); f.close(); } } catch (e) {} }
     function col(c) { return c === null || c === undefined ? c : (typeof c === "string" ? MV.hex(c) : c); }
 
     MV.newProject();
@@ -154,6 +156,7 @@
     }
     for (var i = 0; i < P.layers.length; i++) {
         var o = P.layers[i], L;
+        prog("layer " + (i + 1) + "/" + P.layers.length + " " + o.name + " (" + o.kind + ")");
         if (o.kind === "solid") L = MV.solid(comp, col(o.solid.color), o.name, o.solid.w || comp.width, o.solid.h || comp.height);
         else if (o.kind === "adjust") { L = MV.solid(comp, [1, 1, 1], o.name); L.adjustmentLayer = true; }
         else if (o.kind === "null") L = comp.layers.addNull();
@@ -216,6 +219,7 @@
         if (P.camera.poi) setK(C.property("ADBE Transform Group").property("ADBE Anchor Point"), P.camera.poi);
     }
     if (P.finish) {
+        prog("finish");
         var F = P.finish;
         if (F.tone) MV.tone(comp, {hi: col(F.tone.hi), mid: col(F.tone.mid), lo: col(F.tone.lo), mix: F.tone.mix});
         if (F.vignette) MV.vignette(comp, F.vignette, F.feather);
@@ -224,10 +228,12 @@
 
     var res = {fonts: fontLog, layers: comp.numLayers, stills: []};
     for (i = 0; P.stills && i < P.stills.length; i++) {
+        prog("still " + (i + 1));
         var st = P.stills[i], nm = "still_" + (i < 9 ? "0" : "") + (i + 1) + "_" + String(st).replace(".", "s") + ".png";
         res.stills.push(MV.still(comp, T(st), out(nm)));
     }
     if (P.render) res.render = MV.addRender(comp, out(comp.name + (P.render === "h264" ? ".mp4" : "")), P.render).file;
+    prog("save");
     if (QUEUE) {
         if (!P.save) throw new Error("stillMode queue needs params.save");
         res.project = MV.save(out(P.save));
