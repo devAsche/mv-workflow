@@ -15,7 +15,7 @@ Parts
   slice_glitch(path, t, dur, n)         horizontal strips of the picture jump sideways for a few frames (block glitch)
   shake(t, dur, amp)                    adjustment layer with Transform: a decaying jolt (only on strong beats)
   flash(t, color, dur, peak)            full-frame colour that fades out
-  lens_out(t, dur)                      transition: the frame bulges into a ball and vanishes (Optics Compensation 0->180, 20 f)
+  lens_out(t, dur)                      transition: the frame bulges into a ball and vanishes (Optics Compensation 0->179, 20 f; AE refuses 180)
                                         with a light burst on the edge (learning note C2)
   flare_sweep(t)                        transition: a lens flare crosses the frame and burns out to white at the cut (note C3)
   blinds_in(path, t, ...)               transition: the next picture comes in through crossing blinds at 45 / -45 (note C1)
@@ -182,10 +182,10 @@ def flash(t, name, color="#ffffff", dur=0.25, peak=100, blend=None):
 
 
 def lens_out(t, name, dur=20 * F):
-    """Transition out: the frame bulges into a ball and vanishes (FOV 0 -> 180 over 20 f, slow start then all at once),
+    """Transition out: the frame bulges into a ball and vanishes (FOV 0 -> 179 over 20 f, slow start then all at once),
     a light burst over it. Put the cut at t + dur."""
     return [{"name": name, "kind": "solid", "adjustLayer": True, "solid": {"color": "#ffffff"}, "t0": t, "t1": t + dur,
-             "fx": [{"m": "ADBE Optics Compensation", "p": {"ADBE Optics Compensation-0001": [[t, 0, "in"], [t + dur, 180, "linear"]]}},
+             "fx": [{"m": "ADBE Optics Compensation", "p": {"ADBE Optics Compensation-0001": [[t, 0, "in"], [t + dur, 179, "linear"]]}},
                     {"m": "CC Light Burst 2.5", "p": {"CC Light Burst 2.5-0003": [[t, 0, "in"], [t + dur, 25, "linear"]]}}]}]
 
 
