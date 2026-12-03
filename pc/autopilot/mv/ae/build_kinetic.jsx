@@ -23,7 +23,8 @@
 //          tr: {anchor, pos, scale, rot, rx, ry, opacity}  (each K),
 //          fx: [{m: matchName, p: {propMatchName: K}}],
 //          matte: {layer: name, kind: "alpha" | "alphaInv" | "luma" | "lumaInv"},
-//          motionBlur: true}
+//          motionBlur: true, adjustLayer: true}
+// Any K may also be {expr: "AE expression", value: K} (value set first, then the expression). 2026-12-04 (NEON ADDICTION).
 (function () {
     var P = MVJOB.params, OFF = P.offset || 0, t0run = new Date().getTime();
     function T(t) { return t - OFF; }
@@ -55,6 +56,11 @@
     function conv(v, kind) { return kind === "color" ? col(v) : v; }
     function setK(prop, v, kind) {
         if (v === undefined || v === null) return;
+        if (typeof v === "object" && !(v instanceof Array) && v.expr !== undefined) {     // {expr: "...", value?: v}
+            if (v.value !== undefined) setK(prop, v.value, kind);
+            prop.expression = v.expr;
+            return;
+        }
         if (!(v instanceof Array && v.length && v[0] instanceof Array && v[0].length >= 2 && typeof v[0][0] === "number" &&
               (kind === "keys" || isKeys(v)))) { prop.setValue(conv(v, kind)); return; }
         var i, n = MV._dims(prop);
@@ -184,6 +190,7 @@
                 setK(pp, o.fx[fi].p[pk], pp.propertyValueType === PropertyValueType.COLOR ? "color" : undefined);
             }
         }
+        if (o.adjustLayer) L.adjustmentLayer = true;
         if (o.motionBlur) L.motionBlur = true;
         if (o.t0 !== undefined) L.inPoint = Math.max(0, T(o.t0));
         if (o.t1 !== undefined) L.outPoint = Math.min(comp.duration, T(o.t1));
