@@ -11,7 +11,7 @@ Parts
                                         with a decaying-sine overshoot (Dan Ebberts: freq 3, decay 5)
   chars_pop(chars, ...)                 Japanese word(s): every character appears at its own sung time (文字PVの見せ場)
   line_box(text, t0, t1, ...)           a whole line on a neon box that follows the text size (sourceRectAtTime expression)
-  rgb_hit(path, t, dur, amp)            the picture split into R, G, B copies (Shift Channels) that jump apart and snap back
+  rgb_hit(path, t, dur, amp)            the picture split into R, G, B copies (Levels per channel) that jump apart and snap back
   slice_glitch(path, t, dur, n)         horizontal strips of the picture jump sideways for a few frames (block glitch)
   shake(t, dur, amp)                    adjustment layer with Transform: a decaying jolt (only on strong beats)
   flash(t, color, dur, peak)            full-frame colour that fades out
@@ -120,11 +120,10 @@ def line_box(text, t0, t1, name, pos=(W / 2, H * 0.82), size=54, color="#ffffff"
 
 
 def _shift(rgb):
-    """Shift Channels values keeping one channel: options are Alpha 1, Red 2, Green 3, Blue 4, ..., Full Off 11
-    (enum order read from the AE 25.6 effects dump defaults; Full Off = 11 is an assumption checked on the first test)."""
-    keep = {"r": (2, 11, 11), "g": (11, 3, 11), "b": (11, 11, 4)}[rgb]
-    return {"m": "ADBE Shift Channels", "p": {"ADBE Shift Channels-0002": keep[0], "ADBE Shift Channels-0003": keep[1],
-                                              "ADBE Shift Channels-0004": keep[2]}}
+    """Keep one colour channel with Levels (individual controls): the other two channels' white output goes to 0.
+    (Shift Channels was tried first: its "Full Off" index is not 11, AE 25.6 refused it; 2026-12-04.)"""
+    wo = {"r": "ADBE Pro Levels2-0015", "g": "ADBE Pro Levels2-0022", "b": "ADBE Pro Levels2-0029"}
+    return {"m": "ADBE Pro Levels2", "p": {wo[c]: 0 for c in "rgb" if c != rgb}}
 
 
 def rgb_hit(path, t, name, dur=0.35, amp=26, fit=(W, H), extra=1.06):
@@ -186,8 +185,7 @@ def lens_out(t, name, dur=20 * F):
     """Transition out: the frame bulges into a ball and vanishes (FOV 0 -> 180 over 20 f, slow start then all at once),
     a light burst over it. Put the cut at t + dur."""
     return [{"name": name, "kind": "solid", "adjustLayer": True, "solid": {"color": "#ffffff"}, "t0": t, "t1": t + dur,
-             "fx": [{"m": "ADBE Optics Compensation", "p": {"ADBE Optics Compensation-0001": [[t, 0, "in"], [t + dur, 180, "linear"]],
-                                                            "ADBE Optics Compensation-0006": 0}},
+             "fx": [{"m": "ADBE Optics Compensation", "p": {"ADBE Optics Compensation-0001": [[t, 0, "in"], [t + dur, 180, "linear"]]}},
                     {"m": "CC Light Burst 2.5", "p": {"CC Light Burst 2.5-0003": [[t, 0, "in"], [t + dur, 25, "linear"]]}}]}]
 
 
