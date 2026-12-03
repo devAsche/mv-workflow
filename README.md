@@ -40,7 +40,7 @@ Remotion（`remotion/`）は2026-11-10までの方式で、今は使っていま
 | `pc/autopilot/mv/analyze.py` | 楽曲解析の本体。MV専用のPython環境 `C:\AI model\venv-mv` で動く |
 | `pc/autopilot/start_runner_icon.bat` | デスクトップのアイコンから押す起動ファイル。`runner.py` がすでに動いていれば何もしないので、二重起動にならない |
 | `pc/autopilot/patches/` | ランナー本体（runner.py）への変更点。広告用のジョブには手を入れていない |
-| `pc/comfy_graphs/` | ComfyUIのAPI形式ワークフロー（H3 Image の参照1枚 `h3_image_ref1_v1.json` と参照なし `h3_image_t2i_v1.json`、Qwen Image 2.1 GGUF） |
+| `pc/comfy_graphs/` | ComfyUIのAPI形式ワークフロー（H3 Image の参照1枚 `h3_image_ref1_v1.json` と参照なし `h3_image_t2i_v1.json`、Qwen Image 2.1 GGUF、BEN3 の背景抜き `ben3_cutout_v1.json`。入れ方と使い方は `ben3.md`） |
 | `pc/prompts/` | 画像生成の指示文の型 |
 | `tools/` | 点検の道具（上の表） |
 | `remotion/` | 合成と歌詞モーション。`timing.json` と絵コンテ `plan.json` から書き出す（詳しくは `remotion/README.md`） |
