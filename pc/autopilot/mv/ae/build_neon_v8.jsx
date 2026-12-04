@@ -184,6 +184,15 @@
         return {L: L, vg: vg, grp: grp, el: el};
     }
 
+    function neonLeakTint(L, ft) {
+        if (P.leak_tint === false) return;
+        var col = null;
+        if (ft === ftLL_Rose) col = P.leak_rose_col || "#FF2A8C";
+        else if (ft === ftLL_Dbl) col = P.leak_dbl_col || "#8A4DFF";
+        if (!col) return;
+        MV.fx(L, "ADBE Tint", {"ADBE Tint-0001": MV.hex("#000000"), "ADBE Tint-0002": MV.hex(col), "ADBE Tint-0003": 100});
+    }
+
     function addLightLeak(comp, ft, tIn, tOut, opacity, flipX, name) {
         var durFt = ft.duration || 4.0;
         var cur = tIn;
@@ -200,6 +209,7 @@
             MV.tr(L, "scale").setValue([flipX ? -s : s, s]);
             MV.tr(L, "position").setValue([W / 2, H / 2]);
             MV.tr(L, "opacity").setValue(opacity || 46);
+            neonLeakTint(L, ft);
             cur += seg;
         }
     }
@@ -882,6 +892,7 @@
             MV.tr(FL, "scale").setValue([flS, flS]);
             MV.tr(FL, "position").setValue([W / 2, H / 2]);
             MV.tr(FL, "opacity").setValue(o.frontLeakOp || 20);
+            neonLeakTint(FL, o.frontLeak);
         }
         return L;
     }
@@ -1069,7 +1080,7 @@
         var Pl = MV.solid(compK, [0.012, 0.01, 0.03], "Plate_" + id + "_" + Math.round(t0 * 10), pw, ph);
         Pl.inPoint = t0; Pl.outPoint = tOut;
         Pl.threeDLayer = true;
-        MV.tr(Pl, "position").setValue([pos[0], pos[1], pos[2] + 8]);
+        MV.tr(Pl, "position").setValue([pos[0], pos[1], (P.plate_z !== undefined ? P.plate_z : -26)]);
         if (rotZ) Pl.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(rotZ);
         var m = Pl.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
         var sh = new Shape(); var e = fe / 2;
