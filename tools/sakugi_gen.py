@@ -600,6 +600,66 @@ def style_flat_solid_en(item):
     rgba = np.dstack([rgb, a * 255.0]).astype(np.uint8)
     return crop_tight(Image.fromarray(rgba, "RGBA"), pad=28)
 
+def style_flat_jp_vertical(item):
+    """High-fashion editorial vertical Japanese typography (縦書き巨大変調明朝: Phony / Yoidore Shirazu rail)."""
+    font_path = find_font(item.get("font", "ShipporiMinchoB1-ExtraBold.ttf"))
+    base_size = item.get("size", 160)
+    kanji_mult = item.get("kanji_mult", 1.32)
+    kana_mult  = item.get("kana_mult", 0.84)
+    tracking   = item.get("tracking", 14)
+
+    f_kanji = ImageFont.truetype(font_path, int(base_size * kanji_mult))
+    f_kana  = ImageFont.truetype(font_path, int(base_size * kana_mult))
+    text = item["text"]
+
+    glyphs = []
+    total_h = 0
+    max_w = int(base_size * kanji_mult * 1.4)
+    for ch in text:
+        fn = f_kanji if is_kanji(ch) else f_kana
+        bb = fn.getbbox(ch)
+        gw = (bb[2] - bb[0]) if bb else base_size
+        gh = (bb[3] - bb[1]) if bb else base_size
+        # Tighten small kana (っ/ゃ/ゅ/ょ) slightly for true Japanese vertical typesetting feel
+        tight = 0.72 if ch in "っゃゅょッャュョ" else 0.94
+        adv = int(gh * tight) + tracking
+        glyphs.append((ch, fn, total_h, gw, gh, bb))
+        total_h += adv
+
+    pad_x, pad_y = int(base_size * 0.8), int(base_size * 0.7)
+    W = max_w + pad_x * 2
+    H = total_h + pad_y * 2
+    mask = Image.new("L", (W, H), 0)
+    dr = ImageDraw.Draw(mask)
+    cx = W // 2
+    for ch, fn, gy, gw, gh, bb in glyphs:
+        bx0 = bb[0] if bb else 0
+        by0 = bb[1] if bb else 0
+        # Slight rightward optical shift for small っ/ゃ in vertical Japanese typography
+        opt_x = int(base_size * 0.10) if ch in "っゃゅょッャュョ" else 0
+        px = cx - gw // 2 - bx0 + opt_x
+        py = pad_y + gy - by0
+        dr.text((px, py), ch, fill=255, font=fn)
+
+    a = np.array(mask, dtype=np.float32) / 255.0
+    col = hex_rgb(item.get("color", "#F4F4F1"))
+    rgb = np.zeros((H, W, 3), dtype=np.float32)
+    for c in range(3):
+        rgb[:, :, c] = col[c]
+
+    if item.get("micro_chroma", False):
+        r_ch = ndimage.shift(a, (0, -2.0), order=1, mode='constant', cval=0.0)
+        b_ch = ndimage.shift(a, (0,  2.0), order=1, mode='constant', cval=0.0)
+        rgb[:, :, 0] = np.clip(r_ch * col[0], 0, 255)
+        rgb[:, :, 1] = np.clip(a    * col[1], 0, 255)
+        rgb[:, :, 2] = np.clip(b_ch * col[2], 0, 255)
+        out_a = np.clip(np.maximum(a, np.maximum(r_ch, b_ch) * 0.65), 0.0, 1.0)
+    else:
+        out_a = a
+
+    rgba = np.dstack([rgb, out_a * 255.0]).astype(np.uint8)
+    return crop_tight(Image.fromarray(rgba, "RGBA"), pad=30)
+
 STYLES = {
     "chrome_y2k": style_chrome_y2k,
     "wire_gothic": style_wire_gothic,
@@ -607,6 +667,7 @@ STYLES = {
     "editorial_mincho": style_editorial_mincho,
     "vertical_rail": style_vertical_rail,
     "flat_jp_editorial": style_flat_jp_editorial,
+    "flat_jp_vertical": style_flat_jp_vertical,
     "flat_wire_delicate": style_flat_wire_delicate,
     "flat_solid_en": style_flat_solid_en,
 }
