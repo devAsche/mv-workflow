@@ -496,12 +496,119 @@ def generate_filter_textures(outdir):
         dr.line([(cx, cy - 12), (cx, cy + 12)], fill=(255, 255, 255, 140), width=2)
     hud.save(os.path.join(outdir, "filter_editorial_hud.png"))
 
+# ---------------------------------------------------------------------
+# V5 SUBTRACTION AESTHETIC STYLES (100% FLAT, ZERO 3D CHROME, ZERO STAR STICKERS!)
+# ---------------------------------------------------------------------
+def style_flat_jp_editorial(item):
+    """Pure flat high-fashion Japanese editorial作字: Kanji 1.52x / Kana 0.80x, razor slant, optional clean stencil notch, zero bevel/chrome."""
+    font_path = find_font(item.get("font", "ShipporiMinchoB1-ExtraBold.ttf"))
+    base_size = item.get("size", 185)
+    mask, _ = render_mask_jp_mixed(
+        item["text"], font_path, base_size,
+        kanji_mult=item.get("kanji_mult", 1.50),
+        kana_mult=item.get("kana_mult", 0.80),
+        tracking=item.get("tracking", 18),
+        shear=item.get("shear", -0.18)
+    )
+    a = np.array(mask, dtype=np.float32) / 255.0
+    H, W = a.shape
+    ys, xs = np.where(a > 0.4)
+    if len(xs) == 0:
+        return Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    x0, x1 = int(xs.min()), int(xs.max())
+    y0, y1 = int(ys.min()), int(ys.max())
+
+    # Optional ultra-clean razor stencil notch (minimal graphic cut, zero clutter)
+    if item.get("stencil_cut", False):
+        yy, xx = np.mgrid[0:H, 0:W]
+        s1 = np.abs((yy - (y0 + (y1 - y0) * 0.46)) + 0.16 * (xx - (x0 + (x1 - x0) * 0.5)))
+        cut = (s1 < max(2.2, base_size * 0.015)) & (xx > x0 + 25) & (xx < x1 - 25)
+        a = np.where(cut, 0.0, a)
+
+    col = hex_rgb(item.get("color", "#F4F4F1"))
+    rgb = np.zeros((H, W, 3), dtype=np.float32)
+    for c in range(3):
+        rgb[:, :, c] = col[c]
+
+    # Subtle crisp offset accent shadow ONLY if requested (2px hard offset, zero muddy glow!)
+    if item.get("micro_chroma", False):
+        r_ch = ndimage.shift(a, (0, -2.0), order=1, mode='constant', cval=0.0)
+        b_ch = ndimage.shift(a, (0,  2.0), order=1, mode='constant', cval=0.0)
+        rgb[:, :, 0] = np.clip(r_ch * col[0], 0, 255)
+        rgb[:, :, 1] = np.clip(a    * col[1], 0, 255)
+        rgb[:, :, 2] = np.clip(b_ch * col[2], 0, 255)
+        out_a = np.clip(np.maximum(a, np.maximum(r_ch, b_ch) * 0.65), 0.0, 1.0)
+    else:
+        out_a = a
+
+    rgba = np.dstack([rgb, out_a * 255.0]).astype(np.uint8)
+    return crop_tight(Image.fromarray(rgba, "RGBA"), pad=32)
+
+def style_flat_wire_delicate(item):
+    """Exact Beyond-the-way Screenshot 1 aesthetic: razor-thin FLAT double-contour wireframe, ZERO bevel/chrome/glow bloat."""
+    font_path = find_font(item.get("font", "Cinzel[wght].ttf"))
+    size = item.get("size", 280)
+    mask = render_mask_simple(item["text"], font_path, size, item.get("tracking", 26), item.get("shear", -0.06))
+    a = np.array(mask, dtype=np.float32) / 255.0
+    H, W = a.shape
+    dist_in = ndimage.distance_transform_edt(a > 0.4).astype(np.float32)
+
+    w1 = max(2.2, size * 0.011)
+    gap = max(7.5, size * 0.036)
+    w2 = max(1.6, size * 0.008)
+    l1 = np.clip(1.0 - np.abs(dist_in - w1 * 0.6) / (w1 * 0.7), 0.0, 1.0) * (a > 0.08)
+    l2 = np.clip(1.0 - np.abs(dist_in - (w1 + gap)) / (w2 * 0.8), 0.0, 1.0) * (a > 0.08)
+    wires = np.clip(l1 + l2 * 0.88, 0.0, 1.0)
+
+    c1 = hex_rgb(item.get("color1", "#F2F2EE"))
+    c2 = hex_rgb(item.get("color2", "#FF3D8E"))
+    gy = np.linspace(0.0, 1.0, H)[:, None]
+    rgb = np.zeros((H, W, 3), dtype=np.float32)
+    for c in range(3):
+        rgb[:, :, c] = c1[c] * (1.0 - gy * 0.55) + c2[c] * (gy * 0.55)
+
+    # Pure crisp vector-like double line (no muddy bloom!)
+    rgba = np.dstack([rgb, wires * 255.0]).astype(np.uint8)
+    return crop_tight(Image.fromarray(rgba, "RGBA"), pad=28)
+
+def style_flat_solid_en(item):
+    """Pure flat razor-sharp high-fashion English display lettering (single crisp color, optional horizontal stretch/stencil, zero 3D chrome!)."""
+    font_path = find_font(item.get("font", "MonaSansExpanded-Black.ttf"))
+    size = item.get("size", 240)
+    mask = render_mask_simple(item["text"], font_path, size, item.get("tracking", 24), item.get("shear", -0.10))
+    a = np.array(mask, dtype=np.float32) / 255.0
+    H, W = a.shape
+    ys, xs = np.where(a > 0.4)
+    if len(xs) > 0 and item.get("stencil_cut", False):
+        x0, x1 = int(xs.min()), int(xs.max())
+        y0, y1 = int(ys.min()), int(ys.max())
+        yy, xx = np.mgrid[0:H, 0:W]
+        s1 = np.abs((yy - (y0 + (y1 - y0) * 0.50)) + 0.10 * (xx - (x0 + (x1 - x0) * 0.5)))
+        cut = (s1 < max(2.2, size * 0.014)) & (xx > x0 + 20) & (xx < x1 - 20)
+        a = np.where(cut, 0.0, a)
+
+    col = hex_rgb(item.get("color", "#F4F4F1"))
+    rgb = np.zeros((H, W, 3), dtype=np.float32)
+    for c in range(3):
+        rgb[:, :, c] = col[c]
+
+    if item.get("outline_only", False):
+        dist_in = ndimage.distance_transform_edt(a > 0.4).astype(np.float32)
+        w = max(2.6, size * 0.015)
+        a = np.clip(1.0 - np.abs(dist_in - w * 0.6) / (w * 0.7), 0.0, 1.0) * (a > 0.08)
+
+    rgba = np.dstack([rgb, a * 255.0]).astype(np.uint8)
+    return crop_tight(Image.fromarray(rgba, "RGBA"), pad=28)
+
 STYLES = {
     "chrome_y2k": style_chrome_y2k,
     "wire_gothic": style_wire_gothic,
     "sakugi_jp": style_sakugi_jp,
     "editorial_mincho": style_editorial_mincho,
     "vertical_rail": style_vertical_rail,
+    "flat_jp_editorial": style_flat_jp_editorial,
+    "flat_wire_delicate": style_flat_wire_delicate,
+    "flat_solid_en": style_flat_solid_en,
 }
 
 def main():
