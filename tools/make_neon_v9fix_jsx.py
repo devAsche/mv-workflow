@@ -53,14 +53,17 @@ HELPERS = r'''
     function addCalm(t0, t1, isLight, si) {
         var a0 = Math.max(0, snapF(t0)), a1 = Math.min(DUR, snapF(t1));
         if (a1 <= a0 + 1e-4) return;
+        // dark ground: blur + cool violet duotone (85%) + 28% void veil, so the MG keeps its motion but gives up its colour
+        // to the lyric. Light ground: blur + 40% desaturation + 40% paper veil (pastel, already reads well).
         var adj = MV.solid(compWorld, [1, 1, 1], "Calm_" + si);
         adj.adjustmentLayer = true;
         adj.inPoint = a0; adj.outPoint = a1;
-        MV.fx(adj, "ADBE Gaussian Blur 2", {"ADBE Gaussian Blur 2-0001": (P.calm_blur !== undefined ? P.calm_blur : 5), "ADBE Gaussian Blur 2-0003": 1});
-        MV.fx(adj, "ADBE Tint", {"ADBE Tint-0001": MV.hex("#000000"), "ADBE Tint-0002": MV.hex("#FFFFFF"), "ADBE Tint-0003": (P.calm_desat !== undefined ? P.calm_desat : 40)});
+        MV.fx(adj, "ADBE Gaussian Blur 2", {"ADBE Gaussian Blur 2-0001": isLight ? 5 : 6, "ADBE Gaussian Blur 2-0003": 1});
+        if (isLight) MV.fx(adj, "ADBE Tint", {"ADBE Tint-0001": MV.hex("#000000"), "ADBE Tint-0002": MV.hex("#FFFFFF"), "ADBE Tint-0003": 40});
+        else MV.fx(adj, "ADBE Tint", {"ADBE Tint-0001": MV.hex("#07080E"), "ADBE Tint-0002": MV.hex(P.calm_duo || "#8C88B8"), "ADBE Tint-0003": (P.calm_duo_amt !== undefined ? P.calm_duo_amt : 85)});
         var veil = MV.solid(compWorld, isLight ? C_WHT : C_VOID, "CalmVeil_" + si);
         veil.inPoint = a0; veil.outPoint = a1;
-        MV.tr(veil, "opacity").setValue(isLight ? (P.calm_veil_light !== undefined ? P.calm_veil_light : 40) : (P.calm_veil_dark !== undefined ? P.calm_veil_dark : 45));
+        MV.tr(veil, "opacity").setValue(isLight ? 40 : (P.calm_veil_dark !== undefined ? P.calm_veil_dark : 28));
     }
 
     // --- Fix 1: rising neon bokeh (replaces mg2d_spiro_ballet). Deterministic: seeded per scene, linear drift only.
@@ -69,32 +72,46 @@ HELPERS = r'''
         return function () { st = (st * 16807) % 2147483647; return (st - 1) / 2147483646; };
     }
     var BOKEH_PAL = {
-        rooftop: ["#FF2E88", "#9B5CFF", "#00DCFF", "#F4F3EE", "#FF7ACB", "#FFD038"],
+        rooftop: ["#FF2E88", "#9B5CFF", "#00DCFF", "#F4F3EE", "#FF7ACB", "#7A5CFF"],
         alley:   ["#FF2E88", "#9B5CFF", "#00DCFF", "#FF7ACB", "#F4F3EE", "#7A5CFF"],
         moon:    ["#9B5CFF", "#00DCFF", "#F4F3EE", "#C9B8FF", "#FF7ACB", "#6FA8FF"]
     };
     var BOKEH_TIERS = [   // far -> near: more, smaller, sharper, slower  /  fewer, bigger, softer, faster
         {n: 26, d0: 7,  d1: 20,  blur: 1.5, op: 70, rise: 46,  side: 0,   fill: 62},
-        {n: 13, d0: 24, d1: 52,  blur: 7,   op: 50, rise: 110, side: 10,  fill: 46},
-        {n: 6,  d0: 78, d1: 150, blur: 20,  op: 28, rise: 210, side: 26,  fill: 38}
+        {n: 13, d0: 24, d1: 52,  blur: 7,   op: 58, rise: 110, side: 10,  fill: 46},
+        {n: 6,  d0: 78, d1: 150, blur: 20,  op: 32, rise: 210, side: 26,  fill: 38}
     ];
+    var BOKEH_KEEP_OUT = {rooftop: [[470, 0, 830, 420]]};   // screen boxes no disc may cross (the face on E12a)
+    function bokehBlocked(kind, x, y, r, T, sideDir) {
+        var boxes = BOKEH_KEEP_OUT[kind] || [];
+        var sx0 = W / 2 + x, sx1 = sx0 + sideDir * T.side, sy1 = H / 2 + y, sy0 = sy1 - T.rise;
+        for (var b = 0; b < boxes.length; b++) {
+            var B = boxes[b];
+            if (Math.max(sx0, sx1) + r > B[0] && Math.min(sx0, sx1) - r < B[2] && sy1 + r > B[1] && sy0 - r < B[3]) return true;
+        }
+        return false;
+    }
     function addBokehDrift(t0, t1, si, kind, fadeOut) {
         if (P.bokeh === false) return;
         var a0 = Math.max(0, snapF(t0)), a1 = Math.min(DUR, snapF(t1));
         var pal = BOKEH_PAL[kind] || BOKEH_PAL.alley;
         var rnd = bokehRand(9001 + si * 131);
         var dens = (kind === "moon") ? 0.8 : 1.0;
-        var opMul = (P.bokeh_op !== undefined ? P.bokeh_op : 1.0) * ((kind === "moon") ? 0.85 : 1.0);
+        var opMul = (P.bokeh_op !== undefined ? P.bokeh_op : 1.0);
         for (var ti = 0; ti < BOKEH_TIERS.length; ti++) {
             var T = BOKEH_TIERS[ti];
             var L = compWorld.layers.addShape();
             L.name = "Bokeh_" + kind + "_" + si + "_" + ti;
             L.inPoint = a0; L.outPoint = a1;
             var n = Math.round(T.n * dens);
+            var sideDir = (ti % 2 === 0) ? 1 : -1;
             for (var k = 0; k < n; k++) {
                 var d = T.d0 + (T.d1 - T.d0) * Math.pow(rnd(), 1.6);
-                var x = -W / 2 - 40 + rnd() * (W + 80);
-                var y = -H / 2 - 20 + rnd() * (H + 40 + T.rise);
+                var x, y, tries = 0;
+                do {
+                    x = -W / 2 - 40 + rnd() * (W + 80);
+                    y = -H / 2 - 20 + rnd() * (H + 40 + T.rise);
+                } while (bokehBlocked(kind, x, y, d / 2 + T.blur * 2, T, sideDir) && ++tries < 40);
                 var col = MV.hex(pal[Math.floor(rnd() * pal.length) % pal.length]);
                 var g = L.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");
                 g.name = "b" + k;
@@ -111,7 +128,6 @@ HELPERS = r'''
                 fl.property("ADBE Vector Fill Opacity").setValue(T.fill);
             }
             L.blendingMode = BlendingMode.ADD;
-            var sideDir = (ti % 2 === 0) ? 1 : -1;
             safeKeys(MV.tr(L, "position"), [[a0, [W / 2, H / 2]], [a1, [W / 2 + sideDir * T.side, H / 2 - T.rise]]], "linear");
             var op = Math.round(T.op * opMul);
             if (fadeOut) safeKeys(MV.tr(L, "opacity"), [[Math.max(a0, a1 - fadeOut), op], [a1, 0]], "out");
