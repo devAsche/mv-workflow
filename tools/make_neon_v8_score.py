@@ -14,11 +14,16 @@ for c in s["lyrics"]:
         c["id"] = "v1_uso_s8"; n += 1
     elif c["id"] in SOLID:
         c["id"] = c["id"] + "_s8"; n += 1
+# v8d: the big 嘘 and the line after it overlapped (35.6 s); lift 嘘 and push the tail line down-right
+POS = {"v1_uso_s8": ([960, 500, -80], {"h": 460}), "v1_iranai": ([1400, 800, -90], {})}
+for c in s["lyrics"]:
+    if c["id"] in POS:
+        c["pos"] = POS[c["id"]][0]; c.update(POS[c["id"]][1])
 s["beats"] = t["beats"]
 s["downbeats"] = t["downbeats"]
 s["sections"] = [{"label": {"Instrumental Dance Break": "Bass Drop"}.get(x["label"], x["label"]), "start": x["start"]} for x in t["sections"]]
 a = s["anchors"]
 s["db_kicks"] = [b for b in t["beats"] if a.get("db_drop", 147.96) - 0.03 <= b < a.get("br_seijaku", 162.84) - 0.1]
-s["version"] = "v8c"
+s["version"] = "v8d"
 json.dump(s, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("solid ids", n, "db beats", len(s["db_kicks"]), "sections", [x["label"] for x in s["sections"]])
