@@ -224,6 +224,11 @@
     var exported = [];
     for (var idx = 0; idx < items.length; idx++) {
         var it = items[idx];
+        var preCheckAi = new File(outFolder.fsName + "\\" + it.id + ".ai");
+        if (P.skip_existing && preCheckAi.exists) {
+            mvlog("SKIP existing: " + it.id);
+            continue;
+        }
         var preset = new DocumentPreset();
         preset.units = RulerUnits.Points;
         preset.width = 2400;
@@ -358,21 +363,29 @@
                 }
             }
 
-            // Compute exact visible bounds across ALL items on layer & fit artboard tightly (symmetric center for AE!)
+            // Compute exact visible bounds across REAL PathItems only (guards against empty expanded groups!)
             var minL = 1e9, maxT = -1e9, maxR = -1e9, minB = 1e9;
-            for (var pi = 0; pi < doc.pageItems.length; pi++) {
-                var vb = doc.pageItems[pi].visibleBounds; // [left, top, right, bottom]
+            var allRealPaths = [];
+            for (var li0 = 0; li0 < doc.activeLayer.pageItems.length; li0++) {
+                collectPaths(doc.activeLayer.pageItems[li0], allRealPaths);
+            }
+            for (var pi = 0; pi < allRealPaths.length; pi++) {
+                var vb = allRealPaths[pi].visibleBounds; // [left, top, right, bottom]
+                if (!vb || !isFinite(vb[0]) || !isFinite(vb[1]) || !isFinite(vb[2]) || !isFinite(vb[3])) continue;
+                if (Math.abs(vb[2] - vb[0]) < 0.05 && Math.abs(vb[1] - vb[3]) < 0.05) continue;
                 if (vb[0] < minL) minL = vb[0];
                 if (vb[1] > maxT) maxT = vb[1];
                 if (vb[2] > maxR) maxR = vb[2];
                 if (vb[3] < minB) minB = vb[3];
             }
+            if (minL >= maxR || minB >= maxT) {
+                minL = 600; maxR = 1800; minB = 400; maxT = 1000;
+            }
             var pad = Math.max(24, Math.round(baseSize * 0.16));
-            // Even pixel integer bounds so AE Continuous Rasterization aligns crisply
-            var aL = Math.floor(minL - pad);
-            var aT = Math.ceil(maxT + pad);
-            var aR = Math.ceil(maxR + pad);
-            var aB = Math.floor(minB - pad);
+            var aL = Math.max(-7000, Math.floor(minL - pad));
+            var aT = Math.min( 7000, Math.ceil(maxT + pad));
+            var aR = Math.min( 7000, Math.ceil(maxR + pad));
+            var aB = Math.max(-7000, Math.floor(minB - pad));
             if ((aR - aL) % 2 !== 0) aR += 1;
             if ((aT - aB) % 2 !== 0) aB -= 1;
             doc.artboards[0].artboardRect = [aL, aT, aR, aB];
