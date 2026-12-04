@@ -1125,11 +1125,12 @@
             var bx = -845 + b * 9;
             rc.property("ADBE Vector Rect Size").setValue([2.0, 26]);
             rc.property("ADBE Vector Rect Position").setValue([bx, 396]);
-            var fl = v.addProperty("ADBE Vector Graphic - Fill");
-            fl.property("ADBE Vector Fill Color").setValue(b % 3 === 0 ? C_CYN : (b % 3 === 1 ? C_SIL : C_MAG));
             // Smooth musical harmonic pulse locked to ~131.2 BPM (2.1867 Hz) — zero harsh glitch!
+            // (set before the fill is added: adding a sibling property invalidates rc in AE scripting)
             var freq = 2.1867 * 2 * Math.PI;
             MV.expr(rc.property("ADBE Vector Rect Size"), "var h = 5 + 24 * Math.pow(Math.abs(Math.sin(time * " + (freq * 0.5).toFixed(4) + " + " + (b * 0.55).toFixed(2) + ")), 1.6) * (0.55 + 0.45 * Math.sin(time * " + (freq * 0.25).toFixed(4) + " + " + (b * 0.9).toFixed(2) + ")); [2.0, h];");
+            var fl = v.addProperty("ADBE Vector Graphic - Fill");
+            fl.property("ADBE Vector Fill Color").setValue(b % 3 === 0 ? C_CYN : (b % 3 === 1 ? C_SIL : C_MAG));
         }
         MV.tr(L, "position").setValue([W / 2, H / 2]);
         // Only visible during dark energetic spans!
