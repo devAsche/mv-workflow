@@ -12,9 +12,13 @@
 //   * illustration under the lyric: a cut may carry "image" (a still); it goes into the cut's wrapper comp just above the
 //     scheme background, with a slow camera (default: the median measured on the reference reels) and a shade.
 //   * a "kit": decor parts with fixed parameters repeated on every cut (one look across the song).
+//   * live-action shorts (0.2.0): "footage" puts a video under the lyric (no scheme backgrounds, paper or vignette), a cut's
+//     "zone" ({x, y, w, h} in px) keeps its lyric inside that box (JIZURA's 中央を空ける stages), "subs" are small
+//     translation lines, and cuts with "behind": true show the singer in front of the lyric (the footage again, through
+//     a grey person matte).
 // Spec format: see pc/autopilot/mv/ae/jz/README.md.
 
-var MVJZ_VERSION = '0.1.12';
+var MVJZ_VERSION = '0.2.0';
 var MVJZ_IMG = {};
 
 function mvJzIsArr(o) { return Object.prototype.toString.call(o) === '[object Array]'; }
@@ -240,6 +244,11 @@ function mvJzPlan(spec) {
             if (spec.autoEvents !== false) mvJzAutoEvents(plan, c, rng, st, en, fx, fxHist, emph, line !== prevLine && !!sc.impact);
         }
         c.mvImage = sc.image || null;
+        if (sc.zone && sc.zone.w > 0 && sc.zone.h > 0) {
+            c.zone = { x: Math.round(+sc.zone.x), y: Math.round(+sc.zone.y), w: Math.round(+sc.zone.w), h: Math.round(+sc.zone.h), side: sc.zone.side || 'zone' };
+            plan.centerFree = true;
+        }
+        c.mvBehind = !!sc.behind;
         c.mvShade = sc.shade != null ? sc.shade : (spec.shade != null ? spec.shade : null);
         c.mvShift = sc.shift || null;
         c.mvBlood = sc.blood || null;
@@ -561,45 +570,55 @@ function mvJzPlaceImage(wc, cut, sc, W, H, spec) {
         if (rot !== 0) { R.setValueAtTime(0, -rot / 2); R.setValueAtTime(dur, rot / 2); }
     } else { S.setValue([cover, cover]); P.setValue([W / 2, H / 2]); }
     if (im.opacity != null) jzXf(L, 'ADBE Opacity').setValue(im.opacity);
-    // shade between picture and lyric (rule 2026-11-18: the picture stays clear, only the area under the lyric darkens).
-    //   "halo" (default): a blurred, filled copy of the cut's lyric under it, dark under light text and light under dark
-    //   "cloud": the same, but from the lyric alone (no decor), spread first (2 x Simple Choker) and blurred wider, so the
-    //            whole line sits in a soft shade (v2 of 黒薔薇: the halo left 10-40 % of the lyric on light background)
-    //   "full": a solid over the whole picture. shade = number (opacity) | { mode, color, opacity, blur, spread (px at 1080) } | false
-    var sh = cut.mvShade, light = jzLum(sc.fg) > 0.5;
-    if (sh !== false && sh !== 0) {
-        var so = sh && typeof sh === 'object' ? sh : {}, mode = so.mode || spec.shadeMode || 'halo', cl = mode === 'cloud';
-        var col = so.color || (light ? '#000000' : '#ffffff');
-        var op = typeof sh === 'number' ? sh : (so.opacity != null ? so.opacity : (cl ? (light ? 80 : 70) : mode === 'halo' ? (light ? 75 : 70) : (light ? 32 : 30)));
-        var CL = mode === 'halo' || cl ? mvJzFindLayer(wc, 'content') : null;
-        if (CL) {
-            var HL = CL.duplicate();
-            HL.name = 'MV Halo';
-            HL.moveBefore(L);
-            if (cl) {
-                try {          // the lyric without the decor layers (MV_DECOR): corners and running heads get no cloud
-                    var hs = CL.source.duplicate(), hi;
-                    hs.name = CL.source.name + ' halo';
-                    try { hs.parentFolder = CL.source.parentFolder; } catch (ef) {}
-                    for (hi = 1; hi <= hs.numLayers; hi++) if (mvJzHasTag(hs.layer(hi), 'MV_DECOR')) hs.layer(hi).enabled = false;
-                    HL.replaceSource(hs, false);
-                } catch (eh) { mvJzWarn('cut ' + (cut.index + 1) + ' cloud source: ' + eh.toString()); }
-            }
-            var fe = jzEffect(HL, 'ADBE Fill', 'MV Halo Fill'); jzEP(fe, 3, jzHex(col)); jzEP(fe, 7, 1);
-            if (cl) {
-                var sp = (so.spread != null ? so.spread : 24) * H / 1080;
-                for (var ci2 = 0; ci2 < 2; ci2++) { var ch = jzEffect(HL, 'ADBE Simple Choker', 'MV Cloud Spread ' + (ci2 + 1)); jzEP(ch, 2, -sp / 2); }
-            }
-            var bl = jzEffect(HL, 'ADBE Gaussian Blur 2', 'MV Halo Blur'); jzEP(bl, 1, (so.blur != null ? so.blur : (cl ? 70 : 46)) * H / 1080); jzEP(bl, 3, 0);
-            jzXf(HL, 'ADBE Opacity').setValue(op);
-        } else {
-            var SL = wc.layers.addSolid(jzHex(col), 'MV Shade', W, H, 1, dur);
-            SL.moveBefore(L);
-            jzXf(SL, 'ADBE Opacity').setValue(op);
-        }
-    }
+    mvJzShade(wc, cut, sc, W, H, spec, L);
     if (im.keepPaper === false) { var pp = mvJzFindLayer(wc, 'JZ Paper'); if (pp) pp.enabled = false; }
     return L;
+}
+// shade between picture (or footage) and lyric (rule 2026-11-18: the picture stays clear, only the area under the lyric darkens).
+//   "halo" (default): a blurred, filled copy of the cut's lyric under it, dark under light text and light under dark
+//   "cloud": the same, but from the lyric alone (no decor), spread first (2 x Simple Choker) and blurred wider, so the
+//            whole line sits in a soft shade (v2 of 黒薔薇: the halo left 10-40 % of the lyric on light background)
+//   "full": a solid over the whole picture. shade = number (opacity) | { mode, color, opacity, blur, spread (px at 1080) } | false
+// under: the layer the shade goes right above (the picture); null = the bottom of the wrapper (footage mode).
+// With a zone, the lyric is the "stage (...)" layer instead of "content".
+function mvJzShade(wc, cut, sc, W, H, spec, under) {
+    var sh = cut.mvShade, light = jzLum(sc.fg) > 0.5;
+    if (sh === false || sh === 0) return null;
+    var so = sh && typeof sh === 'object' ? sh : {}, mode = so.mode || spec.shadeMode || 'halo', cl = mode === 'cloud';
+    var col = so.color || (light ? '#000000' : '#ffffff');
+    var op = typeof sh === 'number' ? sh : (so.opacity != null ? so.opacity : (cl ? (light ? 80 : 70) : mode === 'halo' ? (light ? 75 : 70) : (light ? 32 : 30)));
+    var CL = null, i;
+    if (mode === 'halo' || cl) {
+        CL = mvJzFindLayer(wc, 'content');
+        if (!CL) for (i = 1; i <= wc.numLayers; i++) if (/^stage \(/.test(wc.layer(i).name)) { CL = wc.layer(i); break; }
+    }
+    function place(X) { if (under) X.moveBefore(under); else X.moveToEnd(); }
+    if (CL) {
+        var HL = CL.duplicate();
+        HL.name = 'MV Halo';
+        place(HL);
+        if (cl) {
+            try {          // the lyric without the decor layers (MV_DECOR): corners and running heads get no cloud
+                var hs = CL.source.duplicate(), hi;
+                hs.name = CL.source.name + ' halo';
+                try { hs.parentFolder = CL.source.parentFolder; } catch (ef) {}
+                for (hi = 1; hi <= hs.numLayers; hi++) if (mvJzHasTag(hs.layer(hi), 'MV_DECOR')) hs.layer(hi).enabled = false;
+                HL.replaceSource(hs, false);
+            } catch (eh) { mvJzWarn('cut ' + (cut.index + 1) + ' cloud source: ' + eh.toString()); }
+        }
+        var fe = jzEffect(HL, 'ADBE Fill', 'MV Halo Fill'); jzEP(fe, 3, jzHex(col)); jzEP(fe, 7, 1);
+        if (cl) {
+            var sp = (so.spread != null ? so.spread : 24) * H / 1080;
+            for (var ci2 = 0; ci2 < 2; ci2++) { var ch = jzEffect(HL, 'ADBE Simple Choker', 'MV Cloud Spread ' + (ci2 + 1)); jzEP(ch, 2, -sp / 2); }
+        }
+        var bl = jzEffect(HL, 'ADBE Gaussian Blur 2', 'MV Halo Blur'); jzEP(bl, 1, (so.blur != null ? so.blur : (cl ? 70 : 46)) * H / 1080); jzEP(bl, 3, 0);
+        jzXf(HL, 'ADBE Opacity').setValue(op);
+        return HL;
+    }
+    var SL = wc.layers.addSolid(jzHex(col), 'MV Shade', W, H, 1, wc.duration);
+    place(SL);
+    jzXf(SL, 'ADBE Opacity').setValue(op);
+    return SL;
 }
 // shift = { x, y, s }: moves the cut's lyric (its camera null, so the content, its ghosts and the halo made from it) by
 // x * W and y * H and scales it by s (static, before the camera's own moves). Used to put a line on a dark part of the
@@ -708,18 +727,23 @@ function mvJzBlood(wc, cut, W, H) {
     return WL;
 }
 function mvJzPost(comp, plan, spec) {
-    var wr = mvJzWrappers(comp), n = 0, i, W = plan.width, H = plan.height;
+    var wr = mvJzWrappers(comp), n = 0, i, W = plan.width, H = plan.height, shades = 0;
     for (i = 0; i < plan.cuts.length; i++) {
         var c = plan.cuts[i];
         if (c.mvShift && wr[i]) mvJzShift(wr[i].comp, c, W, H);
         if (c.mvBlood && wr[i]) { try { mvJzBlood(wr[i].comp, c, W, H); } catch (eb) { mvJzWarn('cut ' + (i + 1) + ' blood: ' + eb.toString() + (eb.line ? ' (line ' + eb.line + ')' : '')); } }
+        if (!c.mvImage && spec.footage && wr[i] && c.line >= 0) {     // footage mode: the shade sits right on the footage
+            var sc0 = plan.style.schemes[(c.scheme || 0) % plan.style.schemes.length];
+            try { if (mvJzShade(wr[i].comp, c, sc0, W, H, spec, null)) shades++; }
+            catch (es) { mvJzWarn('cut ' + (i + 1) + ' shade: ' + es.toString() + (es.line ? ' (line ' + es.line + ')' : '')); }
+        }
         if (!c.mvImage) continue;
         if (!wr[i]) { mvJzWarn('cut ' + (i + 1) + ': wrapper comp not found; image skipped'); continue; }
         var sc = plan.style.schemes[(c.scheme || 0) % plan.style.schemes.length];
         try { mvJzPlaceImage(wr[i].comp, c, sc, W, H, spec); n++; }
         catch (e) { mvJzWarn('cut ' + (i + 1) + ' image: ' + e.toString() + (e.line ? ' (line ' + e.line + ')' : '')); }
     }
-    return { images: n };
+    return { images: n, shades: shades };
 }
 
 // credits = [{ start, end (section seconds), rows: [[role, name], ...], x, y (where the block sits, 0..1 of the frame; with
@@ -769,6 +793,102 @@ function mvJzCredits(comp, plan, spec) {
     }
     return n;
 }
+
+// ---------------------------------------------------------------- live-action shorts (0.2.0)
+// footage = { path, start: 0 (seconds of the file at comp time 0), matte: path of the grey person matte (same timing as
+//   the footage; white = person), fit: "cover" | "contain", audio: true (the footage's own sound is the comp's sound) }
+// The lyric comp (JIZURA's build) goes over the footage in an outer comp, so JIZURA's global effects (frames on twos,
+// shake, slice warp) touch the lyric only. Scheme backgrounds, paper, base and vignette are turned off.
+function mvJzFootageOff(comp) {
+    var off = { 'JZ Background': 1, 'JZ Vignette': 1, 'JZ BG': 1, 'JZ Paper': 1 }, n = 0, i, j, seen = {};
+    function walk(C) {
+        if (seen[C.id]) return;
+        seen[C.id] = true;
+        for (j = 1; j <= C.numLayers; j++) {
+            var L = C.layer(j);
+            if (off[L.name] && L.enabled) { L.enabled = false; n++; }
+            else if (L.source && L.source.numLayers != null) walk(L.source);
+        }
+    }
+    walk(comp);
+    try { comp.bgColor = [0, 0, 0]; } catch (e) {}
+    return n;
+}
+function mvJzFit(L, item, W, H, fit) {
+    var iw = item.width || W, ih = item.height || H;
+    var k = fit === 'contain' ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih);
+    jzXf(L, 'ADBE Anchor Point').setValue([iw / 2, ih / 2]);
+    jzXf(L, 'ADBE Position').setValue([W / 2, H / 2]);
+    jzXf(L, 'ADBE Scale').setValue([k * 100, k * 100]);
+}
+function mvJzIntervalsExpr(iv, on) {
+    var a = [], i;
+    for (i = 0; i < iv.length; i++) a.push('[' + jzN(iv[i][0]) + ',' + jzN(iv[i][1]) + ']');
+    return 'var iv=[' + a.join(',') + '];var o=0;for(var i=0;i<iv.length;i++){if(time>=iv[i][0]&&time<iv[i][1]){o=' + on + ';break;}}o';
+}
+function mvJzFootage(inner, plan, spec, name) {
+    var F = spec.footage, W = plan.width, H = plan.height, fps = plan.fps;
+    var item = mvJzImport(F.path);
+    var dur = spec.duration || plan.duration || item.duration;
+    var outer = app.project.items.addComp(name || ('SHORT ' + (plan.title || '')), W, H, 1, dur, fps);
+    var FL = outer.layers.add(item);
+    FL.name = 'MV Footage';
+    FL.startTime = -(+F.start || 0);
+    mvJzFit(FL, item, W, H, F.fit);
+    if (F.audio === false) try { FL.audioEnabled = false; } catch (ea) {}
+    var off = mvJzFootageOff(inner);
+    var LL = outer.layers.add(inner);
+    LL.name = 'MV Lyric';
+    LL.moveToBeginning();
+    try { LL.audioEnabled = false; } catch (eb) {}
+    var res = { comp: outer, lyric: LL, footage: FL, bgOff: off, behind: 0 };
+    // the singer in front of the lyric: the footage again on top, through the matte, during the cuts marked "behind"
+    var iv = [], i;
+    for (i = 0; i < plan.cuts.length; i++) if (plan.cuts[i].mvBehind) iv.push([plan.cuts[i].start, plan.cuts[i].end]);
+    if (iv.length && F.matte) {
+        try {
+            var mi = mvJzImport(F.matte);
+            var TL = outer.layers.add(item); TL.name = 'MV Singer (front)'; TL.startTime = FL.startTime; mvJzFit(TL, item, W, H, F.fit);
+            try { TL.audioEnabled = false; } catch (ec) {}
+            var ML = outer.layers.add(mi); ML.name = 'MV Person Matte'; ML.startTime = FL.startTime; mvJzFit(ML, mi, W, H, F.fit);
+            try { ML.audioEnabled = false; } catch (ed) {}
+            TL.moveToBeginning(); ML.moveBefore(TL);
+            var mf = jzEffect(ML, 'ADBE Simple Choker', 'MV Matte Choke'); jzEP(mf, 2, F.choke != null ? F.choke : 1.5);
+            var mb = jzEffect(ML, 'ADBE Gaussian Blur 2', 'MV Matte Soften'); jzEP(mb, 1, F.feather != null ? F.feather : 3); jzEP(mb, 3, 1);
+            if (TL.setTrackMatte) { TL.setTrackMatte(ML, TrackMatteType.LUMA); try { ML.enabled = false; } catch (ee) {} }
+            else TL.trackMatteType = TrackMatteType.LUMA;
+            jzSetExpr(jzXf(TL, 'ADBE Opacity'), mvJzIntervalsExpr(iv, 100));
+            res.behind = iv.length;
+        } catch (em) { mvJzWarn('behind: ' + em.toString() + (em.line ? ' (line ' + em.line + ')' : '')); }
+    } else if (iv.length) mvJzWarn('cuts marked "behind" but the footage has no matte; the lyric stays in front');
+    return res;
+}
+// subs = [{ text, start, end, x, y (centre, 0..1 of the frame), size (glyph height / H, 0.022), color, font ('body'),
+//   opacity (0..100), fadeIn (0.12), fadeOut (0.18) }]: small lines (translations) that stay put on the frame. Each is in
+//   (fully visible) at its start, so give the start of its sung line minus the lead.
+function mvJzSubs(comp, plan, spec) {
+    var list = spec.subs || [], W = plan.width, H = plan.height, n = 0, i;
+    var sc = plan.style.schemes[0];
+    for (i = 0; i < list.length; i++) {
+        var u = list[i];
+        if (!u || !u.text) continue;
+        try {
+            var ctx = { comp: comp, roles: null, cut: {}, W: W, H: H };
+            var t0 = +u.start, t1 = +u.end, fi = u.fadeIn != null ? +u.fadeIn : 0.12, fo = u.fadeOut != null ? +u.fadeOut : 0.18;
+            var L = jzText(ctx, String(u.text).replace(/\n/g, '\r'), { font: u.font || 'body', size: (u.size || 0.022) * H, color: u.color || sc.sub || sc.fg,
+                align: 'center', x: (u.x != null ? u.x : 0.5) * W, y: (u.y != null ? u.y : 0.6) * H, name: 'MV Sub ' + (i + 1),
+                maxW: (u.maxW || 0.84) * W, leading: (u.size || 0.022) * H * 1.45 });
+            mvJzTag(L, 'MV_SUB'); jzNoGhost(L);
+            L.inPoint = Math.max(0, t0 - fi); L.outPoint = Math.min(comp.duration, t1);
+            var ds = jzEffect(L, 'ADBE Drop Shadow', 'MV Sub Shadow'); jzEP(ds, 2, 0.75 * 255); jzEP(ds, 4, 0); jzEP(ds, 5, 0.6 * (u.size || 0.022) * H);
+            jzSetExpr(jzXf(L, 'ADBE Opacity'), jzN(u.opacity != null ? u.opacity : 92) + '*ease(time,' + jzN(t0 - fi) + ',' + jzN(t0) + ',0,1)*ease(time,' + jzN(t1 - fo) + ',' + jzN(t1) + ',1,0)');
+            L.moveToBeginning();
+            n++;
+        } catch (e) { mvJzWarn('sub ' + (i + 1) + ': ' + e.toString() + (e.line ? ' (line ' + e.line + ')' : '')); }
+    }
+    return n;
+}
+
 // plan + build + post in one call. opt: { light, roles, audioItem, audioStart, hud, ghosts }
 function mvJzRun(spec, opt) {
     MVJZ_NO_NUMBERS = !(spec && spec.noNumbers === false);
@@ -776,7 +896,13 @@ function mvJzRun(spec, opt) {
     var comp = jzBuild(plan, opt || {});
     var post = mvJzPost(comp, plan, spec);
     if (spec.credits) mvJzCredits(comp, plan, spec);
-    return { comp: comp, plan: plan, images: post.images, planLog: MVJZ_PLANLOG.slice(0), log: JZLOG.slice(0), fallbacks: JZ_FALLBACKS, fallbackKeys: JZ_FALLBACK_KEYS.slice(0), missingFonts: jzMissingFonts() };
+    var subs = spec.subs ? mvJzSubs(comp, plan, spec) : 0, fr = null;
+    if (spec.footage) {
+        fr = mvJzFootage(comp, plan, spec, opt && opt.name);
+        comp = fr.comp;
+    }
+    return { comp: comp, lyricComp: fr ? fr.lyric.source : comp, footage: fr ? { bgOff: fr.bgOff, behind: fr.behind } : null, subs: subs,
+        shades: post.shades || 0, plan: plan, images: post.images, planLog: MVJZ_PLANLOG.slice(0), log: JZLOG.slice(0), fallbacks: JZ_FALLBACKS, fallbackKeys: JZ_FALLBACK_KEYS.slice(0), missingFonts: jzMissingFonts() };
 }
 // fonts each key resolves to on this machine (for checking a style before a build)
 function mvJzFontReport(keys) {

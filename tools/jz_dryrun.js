@@ -70,6 +70,7 @@ let hid = 0;
 for (const c of env.comps) c._layers.forEach((L, i) => { if (L.enabled) return; const below = c._layers[i + 1]; if (below && below.trackMatteType && below.trackMatteType !== 'none') return; hid++; });
 if (hid) probs.push(hid + ' hidden layer(s) left (MV Art cuts with keepPaper:false hide the paper on purpose)');
 console.log('problems', probs.length); [...new Set(probs)].slice(0, 12).forEach(p => console.log('   ', p));
+if (res.footage) console.log(`footage: comp ${res.comp.name} ${res.comp.width}x${res.comp.height} ${res.comp.duration}s, backgrounds off ${res.footage.bgOff}, behind cuts ${res.footage.behind}, subs ${res.subs}, shades ${res.shades}`);
 console.log('planning notes', res.planLog.length); Array.from(res.planLog).slice(0, 20).forEach(w => console.log('   ', w));
 console.log('build log', res.log.length); [...new Set(Array.from(res.log))].slice(0, 20).forEach(w => console.log('   ', w));
 console.log('fallbacks', res.fallbacks, Array.from(res.fallbackKeys).join(' '));

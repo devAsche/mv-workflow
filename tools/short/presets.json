@@ -1,0 +1,1039 @@
+{
+ "_doc": "Genre presets for live-action shorts (tools/short/plan.py). Part names are JIZURA keys that are built in AE (base set, checked against ae/data.json v0.13.0). Text is light on the footage; the 'cloud' shade darkens only under the lyric (mv-rules-general). Decor stays sparse: only parts that read as light or motion, no numbers (mv-rules-kurobara). 'split' = most glyphs (ja) / words (en) on one screen; longer lines are cut at phrase breaks (BudouX). 'sync': char = glyph by glyph with the voice (the moji-PV look), word = word by word, line = the whole screen readable before the voice. Screen effects (fx) act on the lyric comp only (it is nested over the footage); full-frame ones (white / black frames, strobe, doors, wipes, CRT off) are left out because they would cover the footage.",
+ "_common": {
+  "fx": {
+   "glitch": 0.1,
+   "chroma": 0.25,
+   "texture": 0,
+   "bgSwitch": 0,
+   "onTwos": false,
+   "flash": false,
+   "hud": false
+  },
+  "parts": {
+   "noStrong": true,
+   "deny": {
+    "layout": [
+     "huge",
+     "tile",
+     "marquee",
+     "labels"
+    ],
+    "bg": []
+   }
+  },
+  "shade": {
+   "mode": "cloud",
+   "opacity": 62,
+   "spread": 20,
+   "blur": 60
+  },
+  "sub": {
+   "size": 0.022,
+   "gap": 0.012,
+   "opacity": 92
+  },
+  "lead": 0.06,
+  "readHold": 0.25,
+  "readPer": 0.02,
+  "readMax": 0.6
+ },
+ "ballad": {
+  "label": "バラード・しっとり",
+  "style": "noir",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#E4E8EE",
+    "accent": "#CFE0FF",
+    "accent2": "#FFFFFF",
+    "dim": "#1C1E22"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "mincho",
+    "mincho_light"
+   ],
+   "serif": [
+    "mincho_light"
+   ],
+   "body": [
+    "gothic_med"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.35,
+   "decor": 0.15,
+   "density": 0.3
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "vcols",
+     "columnsBig",
+     "mixed",
+     "kanjiFocus",
+     "lowerThird",
+     "stack"
+    ],
+    "enter": [
+     "blur",
+     "blurStagger",
+     "fadeStagger",
+     "riseMask",
+     "trackIn",
+     "inkBleed"
+    ],
+    "exit": [
+     "blur",
+     "dissolve",
+     "drift",
+     "riseOut",
+     "blurOutStagger"
+    ],
+    "hold": [
+     "still",
+     "drift",
+     "float"
+    ],
+    "cam": [
+     "push",
+     "pullOut",
+     "driftDiag",
+     "tiltUp"
+    ],
+    "decor": [
+     "twinkle",
+     "bokeh",
+     "waveLine"
+    ],
+    "treat": [
+     "none",
+     "softShadow",
+     "glow"
+    ],
+    "fx": [
+     "chroma",
+     "lightSweep",
+     "zoom",
+     "shake"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "char",
+   "en": "word"
+  },
+  "syncStyle": "blur",
+  "syncDur": 0.22,
+  "split": {
+   "ja": 10,
+   "en": 6
+  },
+  "vertical": 0.35,
+  "emphLayouts": [
+   "kanjiFocus",
+   "columnsBig",
+   "center"
+  ]
+ },
+ "jpop": {
+  "label": "J-POP・アニソン",
+  "style": "noir",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#F0F0F0",
+    "accent": "#FFD84A",
+    "accent2": "#7FE3FF",
+    "dim": "#202020"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "gothic_black",
+    "zenkaku"
+   ],
+   "serif": [
+    "mincho_bold"
+   ],
+   "body": [
+    "gothic_bold"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.6,
+   "decor": 0.25,
+   "density": 0.5
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "mixed",
+     "vcols",
+     "columnsBig",
+     "kanjiFocus",
+     "hanging",
+     "stack",
+     "condensed"
+    ],
+    "enter": [
+     "pop",
+     "blur",
+     "zoom",
+     "drop",
+     "assemble",
+     "echoIn"
+    ],
+    "exit": [
+     "blur",
+     "popOut",
+     "shrink",
+     "drift",
+     "riseOut"
+    ],
+    "hold": [
+     "still",
+     "float",
+     "sway",
+     "drift"
+    ],
+    "cam": [
+     "push",
+     "pullOut",
+     "driftDiag",
+     "bounce",
+     "dollyIn"
+    ],
+    "decor": [
+     "sparks",
+     "twinkle",
+     "shapes"
+    ],
+    "treat": [
+     "none",
+     "softShadow",
+     "glow"
+    ],
+    "fx": [
+     "chroma",
+     "shake",
+     "slice",
+     "zoom",
+     "rgbSplit",
+     "smear",
+     "zoomPunch",
+     "whipBlur",
+     "block",
+     "pixelDrift",
+     "hueShift"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "char",
+   "en": "word"
+  },
+  "syncStyle": "pop",
+  "syncDur": 0.14,
+  "split": {
+   "ja": 8,
+   "en": 5
+  },
+  "vertical": 0.25,
+  "emphLayouts": [
+   "kanjiFocus",
+   "mixed",
+   "condensed"
+  ]
+ },
+ "rock": {
+  "label": "ロック・バンド",
+  "style": "crimson",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#EDEDED",
+    "accent": "#FF3B30",
+    "accent2": "#FFFFFF",
+    "dim": "#1A1A1A"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "dela",
+    "gothic_black"
+   ],
+   "serif": [
+    "mincho_black"
+   ],
+   "body": [
+    "gothic_bold"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.75,
+   "decor": 0.25,
+   "density": 0.55,
+   "glitch": 0.25
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "condensed",
+     "mixed",
+     "vcols",
+     "stack",
+     "diag",
+     "kanjiFocus"
+    ],
+    "enter": [
+     "slice",
+     "stretch",
+     "zoom",
+     "wipe",
+     "stamp",
+     "whip",
+     "skewIn"
+    ],
+    "exit": [
+     "slice",
+     "wipe",
+     "stretch",
+     "explode",
+     "whipOut"
+    ],
+    "hold": [
+     "still",
+     "jitter",
+     "drift"
+    ],
+    "cam": [
+     "push",
+     "beatPunch",
+     "stepZoom",
+     "dutch",
+     "panL",
+     "panR"
+    ],
+    "decor": [
+     "slash",
+     "lineBurst",
+     "glitchRects"
+    ],
+    "treat": [
+     "none",
+     "softShadow",
+     "hardShadow"
+    ],
+    "fx": [
+     "chroma",
+     "shake",
+     "slice",
+     "zoom",
+     "rgbSplit",
+     "smear",
+     "zoomPunch",
+     "whipBlur",
+     "block",
+     "pixelDrift",
+     "hueShift"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "word",
+   "en": "word"
+  },
+  "syncStyle": "drop",
+  "syncDur": 0.1,
+  "split": {
+   "ja": 9,
+   "en": 5
+  },
+  "vertical": 0.2,
+  "emphLayouts": [
+   "condensed",
+   "kanjiFocus",
+   "diag"
+  ]
+ },
+ "edm": {
+  "label": "エレクトロ・EDM",
+  "style": "synth80",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#DDF6FF",
+    "accent": "#28F0FF",
+    "accent2": "#FF3FD8",
+    "dim": "#101018"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "zenkaku",
+    "gothic_black"
+   ],
+   "serif": [
+    "gothic_light"
+   ],
+   "body": [
+    "gothic_med"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.8,
+   "decor": 0.3,
+   "density": 0.6,
+   "glitch": 0.4,
+   "chroma": 0.5
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "condensed",
+     "stack",
+     "mixed",
+     "circle",
+     "pill"
+    ],
+    "enter": [
+     "glitchIn",
+     "scramble",
+     "slice",
+     "zoom",
+     "neonOn",
+     "stretch"
+    ],
+    "exit": [
+     "glitch",
+     "glitchDissolve",
+     "slice",
+     "zoomThrough",
+     "scrambleOut"
+    ],
+    "hold": [
+     "still",
+     "glitchtick",
+     "shimmer"
+    ],
+    "cam": [
+     "push",
+     "beatPunch",
+     "stepZoom",
+     "roll"
+    ],
+    "decor": [
+     "waveform",
+     "beatRing",
+     "glitchRects",
+     "crosshair"
+    ],
+    "treat": [
+     "none",
+     "glow",
+     "splitColor"
+    ],
+    "fx": [
+     "chroma",
+     "shake",
+     "slice",
+     "zoom",
+     "rgbSplit",
+     "smear",
+     "zoomPunch",
+     "whipBlur",
+     "block",
+     "pixelDrift",
+     "hueShift"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "word",
+   "en": "word"
+  },
+  "syncStyle": "pop",
+  "syncDur": 0.08,
+  "split": {
+   "ja": 8,
+   "en": 4
+  },
+  "vertical": 0.1,
+  "emphLayouts": [
+   "condensed",
+   "stack",
+   "circle"
+  ]
+ },
+ "hiphop": {
+  "label": "ヒップホップ・ラップ",
+  "style": "caution",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#F2F2F2",
+    "accent": "#FFE100",
+    "accent2": "#FFFFFF",
+    "dim": "#161616"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "gothic_black",
+    "dela"
+   ],
+   "serif": [
+    "mincho_black"
+   ],
+   "body": [
+    "gothic_bold"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.7,
+   "decor": 0.2,
+   "density": 0.6
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "condensed",
+     "mixed",
+     "stack",
+     "diag",
+     "pill"
+    ],
+    "enter": [
+     "type",
+     "stamp",
+     "slice",
+     "drop",
+     "cut",
+     "whip"
+    ],
+    "exit": [
+     "cut",
+     "slice",
+     "wipe",
+     "backspace",
+     "whipOut"
+    ],
+    "hold": [
+     "still",
+     "beatHop",
+     "jitter"
+    ],
+    "cam": [
+     "push",
+     "beatPunch",
+     "panL",
+     "panR",
+     "handheld"
+    ],
+    "decor": [
+     "brackets",
+     "slash",
+     "scribbleUnder"
+    ],
+    "treat": [
+     "none",
+     "hardShadow",
+     "boxed",
+     "marker"
+    ],
+    "fx": [
+     "chroma",
+     "shake",
+     "slice",
+     "zoom",
+     "rgbSplit",
+     "smear",
+     "zoomPunch",
+     "whipBlur",
+     "block",
+     "pixelDrift",
+     "hueShift"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "word",
+   "en": "word"
+  },
+  "syncStyle": "drop",
+  "syncDur": 0.06,
+  "split": {
+   "ja": 12,
+   "en": 6
+  },
+  "vertical": 0.0,
+  "emphLayouts": [
+   "condensed",
+   "mixed",
+   "pill"
+  ]
+ },
+ "rnb": {
+  "label": "R&B・洋楽（英語＋和訳）",
+  "style": "noir",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#E8E2DA",
+    "accent": "#E9C79A",
+    "accent2": "#FFFFFF",
+    "dim": "#1E1B18"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "mincho",
+    "mincho_light"
+   ],
+   "serif": [
+    "mincho_light"
+   ],
+   "body": [
+    "gothic_med"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.45,
+   "decor": 0.12,
+   "density": 0.35
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "mixed",
+     "stack",
+     "lowerThird",
+     "gloss"
+    ],
+    "enter": [
+     "blur",
+     "blurStagger",
+     "fadeStagger",
+     "trackIn",
+     "riseMask"
+    ],
+    "exit": [
+     "blur",
+     "dissolve",
+     "drift",
+     "blurOutStagger"
+    ],
+    "hold": [
+     "still",
+     "drift",
+     "float"
+    ],
+    "cam": [
+     "push",
+     "pullOut",
+     "driftDiag"
+    ],
+    "decor": [
+     "waveLine",
+     "bokeh"
+    ],
+    "treat": [
+     "none",
+     "softShadow",
+     "glow"
+    ],
+    "fx": [
+     "chroma",
+     "lightSweep",
+     "zoom",
+     "shake"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "char",
+   "en": "word"
+  },
+  "syncStyle": "blur",
+  "syncDur": 0.2,
+  "split": {
+   "ja": 12,
+   "en": 7
+  },
+  "vertical": 0.0,
+  "emphLayouts": [
+   "mixed",
+   "center"
+  ]
+ },
+ "acoustic": {
+  "label": "弾き語り・アコースティック",
+  "style": "paper",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFDF7",
+    "ink": "#FFFDF7",
+    "sub": "#F1E9DA",
+    "accent": "#F3C98B",
+    "accent2": "#FFFFFF",
+    "dim": "#1F1C18"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "tokumin",
+    "mincho"
+   ],
+   "serif": [
+    "mincho_light"
+   ],
+   "body": [
+    "gothic_med"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.4,
+   "decor": 0.15,
+   "density": 0.35
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "vcols",
+     "columnsBig",
+     "type",
+     "mixed",
+     "hanging",
+     "kanjiFocus"
+    ],
+    "enter": [
+     "type",
+     "blur",
+     "inkBleed",
+     "fadeStagger",
+     "strokeDraw"
+    ],
+    "exit": [
+     "blur",
+     "drift",
+     "dissolve",
+     "undraw"
+    ],
+    "hold": [
+     "still",
+     "drift",
+     "sway"
+    ],
+    "cam": [
+     "push",
+     "driftDiag",
+     "tiltUp"
+    ],
+    "decor": [
+     "brushStroke",
+     "scribbleUnder",
+     "twinkle"
+    ],
+    "treat": [
+     "none",
+     "softShadow"
+    ],
+    "fx": [
+     "chroma",
+     "lightSweep",
+     "zoom",
+     "shake"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "char",
+   "en": "word"
+  },
+  "syncStyle": "fade",
+  "syncDur": 0.18,
+  "split": {
+   "ja": 10,
+   "en": 6
+  },
+  "vertical": 0.45,
+  "emphLayouts": [
+   "columnsBig",
+   "kanjiFocus",
+   "center"
+  ]
+ },
+ "dark": {
+  "label": "ダーク・ヴィジュアル系",
+  "style": "crimson",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#F4EFEF",
+    "ink": "#F4EFEF",
+    "sub": "#D9CFCF",
+    "accent": "#C0141E",
+    "accent2": "#F4EFEF",
+    "dim": "#140C0C"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "mincho_black",
+    "tokumin"
+   ],
+   "serif": [
+    "mincho_black"
+   ],
+   "body": [
+    "gothic_med"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.45,
+   "decor": 0.15,
+   "density": 0.35,
+   "glitch": 0.25
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "vcols",
+     "columnsBig",
+     "stack",
+     "type",
+     "kanjiFocus"
+    ],
+    "enter": [
+     "blur",
+     "riseMask",
+     "slideL",
+     "slideR",
+     "inkBleed",
+     "wipe"
+    ],
+    "exit": [
+     "blur",
+     "drift",
+     "dissolve",
+     "sinkMask",
+     "melt"
+    ],
+    "hold": [
+     "still",
+     "drift",
+     "sway"
+    ],
+    "cam": [
+     "panL",
+     "panR",
+     "driftDiag",
+     "tiltUp"
+    ],
+    "decor": [
+     "rainStreaks",
+     "glitchRects"
+    ],
+    "treat": [
+     "none",
+     "softShadow"
+    ],
+    "fx": [
+     "chroma",
+     "lightSweep",
+     "zoom",
+     "shake"
+    ]
+   },
+   "deny": {
+    "hold": [
+     "breathe",
+     "pulse",
+     "heartbeat",
+     "zoomSlow"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "char",
+   "en": "word"
+  },
+  "syncStyle": "fade",
+  "syncDur": 0.22,
+  "split": {
+   "ja": 10,
+   "en": 6
+  },
+  "vertical": 0.4,
+  "emphLayouts": [
+   "columnsBig",
+   "kanjiFocus",
+   "vcols"
+  ],
+  "_note": "mv-rules-kurobara: dark songs avoid growing / shrinking text; slow sideways or drifting moves only."
+ },
+ "vocaloid": {
+  "label": "ボカロ・高速",
+  "style": "magenta",
+  "schemes": [
+   {
+    "bg": "#000000",
+    "fg": "#FFFFFF",
+    "ink": "#FFFFFF",
+    "sub": "#F4F0FF",
+    "accent": "#FF4FA3",
+    "accent2": "#4FD5FF",
+    "dim": "#14101A"
+   }
+  ],
+  "fonts": {
+   "display": [
+    "gothic_black",
+    "zenkaku",
+    "dela"
+   ],
+   "serif": [
+    "mincho_bold"
+   ],
+   "body": [
+    "gothic_bold"
+   ],
+   "mono": [
+    "mono"
+   ]
+  },
+  "fx": {
+   "motion": 0.8,
+   "decor": 0.3,
+   "density": 0.6,
+   "glitch": 0.3
+  },
+  "parts": {
+   "allow": {
+    "layout": [
+     "center",
+     "condensed",
+     "mixed",
+     "scatter",
+     "stack",
+     "kanjiFocus",
+     "vcols"
+    ],
+    "enter": [
+     "pop",
+     "slice",
+     "scramble",
+     "stretch",
+     "drop",
+     "zoom"
+    ],
+    "exit": [
+     "popOut",
+     "slice",
+     "scatter",
+     "shrink",
+     "glitch"
+    ],
+    "hold": [
+     "still",
+     "jitter",
+     "beatHop"
+    ],
+    "cam": [
+     "push",
+     "beatPunch",
+     "stepZoom",
+     "bounce"
+    ],
+    "decor": [
+     "shapes",
+     "dots",
+     "sparks",
+     "glitchRects"
+    ],
+    "treat": [
+     "none",
+     "softShadow",
+     "splitColor"
+    ],
+    "fx": [
+     "chroma",
+     "shake",
+     "slice",
+     "zoom",
+     "rgbSplit",
+     "smear",
+     "zoomPunch",
+     "whipBlur",
+     "block",
+     "pixelDrift",
+     "hueShift"
+    ]
+   }
+  },
+  "sync": {
+   "ja": "char",
+   "en": "word"
+  },
+  "syncStyle": "pop",
+  "syncDur": 0.08,
+  "split": {
+   "ja": 8,
+   "en": 4
+  },
+  "vertical": 0.25,
+  "emphLayouts": [
+   "condensed",
+   "kanjiFocus",
+   "mixed"
+  ]
+ }
+}

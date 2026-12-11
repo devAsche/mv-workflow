@@ -17,6 +17,7 @@
 #   ai_script                   Illustrator jobs (COM), in mv_ai.py (v1.7)
 #   web_download, font_install  fonts and free assets, in mv_assets.py (v1.5)
 #   mv_cutout, ps_script        character cut-outs and Photoshop scripts, in mv_cutout.py (v1.6)
+#   short_prep                  live-action shorts: sound, proxy, vocal, CTC emissions, person matte (mv_short.py)
 #   model_download  saves one model file from Hugging Face into ComfyUI\models\<folder>\.
 #               Only https://huggingface.co/<repo>/resolve/... URLs, only the folders in
 #               MODEL_FOLDERS, only .safetensors / .gguf. Never overwrites an existing file;
@@ -36,6 +37,7 @@ MV_PACKAGES = [
 # CTC models mv_align may download and run (Hugging Face repo ids).
 ALIGN_MODELS = {
     "reazon-research/japanese-wav2vec2-large-rs35kh",   # Apache-2.0, ReazonSpeech v2.0, kanji + kana output
+    "facebook/wav2vec2-large-960h-lv60-self",           # Apache-2.0, English letters (added 2026-12-11 for shorts)
 }
 
 
@@ -47,7 +49,7 @@ def register(runner):
     # v1.5: After Effects (mv_ae.py) and asset/font jobs (mv_assets.py); v1.6: cut-outs and Photoshop
     # (mv_cutout.py). A broken or missing file only
     # disables its own jobs.
-    for mod in ("mv_ae", "mv_assets", "mv_cutout", "mv_ai"):
+    for mod in ("mv_ae", "mv_assets", "mv_cutout", "mv_ai", "mv_short"):
         try:
             handlers.update(__import__(mod).register(runner))
         except Exception as e:
