@@ -74,7 +74,7 @@ def main():
     det = AutoModelForObjectDetection.from_pretrained(a.detector, cache_dir=a.cache).to(dev).eval()
     person_ids = [i for i, n in det.config.id2label.items() if str(n).lower() == "person"]
     sproc = Sam2VideoProcessor.from_pretrained(a.sam, cache_dir=a.cache)
-    sam = Sam2VideoModel.from_pretrained(a.sam, cache_dir=a.cache, torch_dtype=dt).to(dev).eval()
+    sam = Sam2VideoModel.from_pretrained(a.sam, cache_dir=a.cache, dtype=dt).to(dev).eval()
 
     W, H, fps, dur = probe(a.video, a.ffprobe)
     ww = a.work_width
@@ -109,20 +109,21 @@ def main():
     fi = 0
 
     def run_chunk(frames, f0):
-        boxes = detect(frames[0])
-        if not boxes:           # nobody at the chunk start: look a little later in the chunk
+        boxes, k0 = detect(frames[0]), 0
+        if not boxes:           # nobody at the chunk start: look a little later in the chunk (tracked from there on)
             for k in (len(frames) // 3, 2 * len(frames) // 3):
                 boxes = detect(frames[k])
                 if boxes:
+                    k0 = k
                     break
-        chunks.append({"frame": f0, "people": [[round(v, 1) for v in b] for _, b in boxes],
+        chunks.append({"frame": f0 + k0, "people": [[round(v, 1) for v in b] for _, b in boxes],
                        "scores": [round(s, 3) for s, _ in boxes]})
         masks = np.zeros((len(frames), wh, ww), np.float32)
         if boxes:
             sess = sproc.init_video_session(video=frames, inference_device=dev, video_storage_device="cpu",
                                             processing_device="cpu", dtype=dt)
             ids = list(range(1, len(boxes) + 1))
-            sproc.add_inputs_to_inference_session(inference_session=sess, frame_idx=0, obj_ids=ids,
+            sproc.add_inputs_to_inference_session(inference_session=sess, frame_idx=k0, obj_ids=ids,
                                                   input_boxes=[[b for _, b in boxes]])
             with torch.inference_mode():
                 for o in sam.propagate_in_video_iterator(sess):
