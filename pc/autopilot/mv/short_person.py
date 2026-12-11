@@ -126,7 +126,7 @@ def main():
             sproc.add_inputs_to_inference_session(inference_session=sess, frame_idx=k0, obj_ids=ids,
                                                   input_boxes=[[b for _, b in boxes]])
             with torch.inference_mode():
-                for o in sam.propagate_in_video_iterator(sess):
+                for o in sam.propagate_in_video_iterator(sess, start_frame_idx=k0):
                     m = sproc.post_process_masks([o.pred_masks], original_sizes=[[wh, ww]], binarize=False)[0]
                     m = torch.sigmoid(m.float()).amax(dim=(0, 1)) if m.ndim == 4 else torch.sigmoid(m.float()).amax(dim=0)
                     masks[o.frame_idx] = m.cpu().numpy()
