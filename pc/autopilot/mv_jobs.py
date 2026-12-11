@@ -29,7 +29,7 @@ R = None   # the runner module, set by register()
 # Fixed package list for venv-mv. Changing it means changing this file (reviewed in git).
 TORCH_INDEX = "https://download.pytorch.org/whl/cu130"
 MV_PACKAGES = [
-    ["torch", "torchaudio"],                       # installed from TORCH_INDEX (CUDA build)
+    ["torch", "torchaudio", "torchvision"],        # installed from TORCH_INDEX (CUDA build); torchvision for SAM 2.1
     ["demucs==4.1.0", "stable-ts==2.19.1", "beat-this==1.1.0", "rotary-embedding-torch",
      "librosa", "soundfile", "soxr", "transformers>=4.40", "pillow"],
 ]
