@@ -23,7 +23,8 @@
 //          tr: {anchor, pos, scale, rot, rx, ry, opacity}  (each K),
 //          fx: [{m: matchName, p: {propMatchName: K}}],
 //          matte: {layer: name, kind: "alpha" | "alphaInv" | "luma" | "lumaInv"},
-//          motionBlur: true, adjustLayer: true}
+//          motionBlur: true, adjustLayer: true, hidden: true (video off, still usable as a track matte)}
+// image.start: song time at which the file's time 0 plays (footage of a short). 2026-12-12
 // Any K may also be {expr: "AE expression", value: K} (value set first, then the expression). 2026-12-04 (NEON ADDICTION).
 (function () {
     var P = MVJOB.params, OFF = P.offset || 0, t0run = new Date().getTime();
@@ -165,6 +166,7 @@
         else if (o.kind === "image") {
             L = comp.layers.add(MV.importFile(o.image.path));
             if (o.image.fit) { var s = Math.max(o.image.fit[0] / L.source.width, o.image.fit[1] / L.source.height) * 100; L.transform.scale.setValue([s, s]); }
+            if (o.image.start !== undefined) L.startTime = T(o.image.start);     // song time at which the file's time 0 plays
         }
         else if (o.kind === "write") {      // 手書き: MV.write with a hand.json word; times are song times like t0 / t1
             var X = o.write, tt = [];
@@ -211,6 +213,7 @@
             if (!ml) throw new Error("no matte layer " + M[1].matte.layer);
             MV.matte(M[0], ml, M[1].matte.kind || "alpha");
         }
+        if (M[1].hidden) { try { M[0].enabled = false; } catch (eh) {} }     // a matte source that should not show itself
     }
     if (P.camera) {
         var C = comp.layers.addCamera("cam", [comp.width / 2, comp.height / 2]);
