@@ -12,6 +12,7 @@ cuts.json = {
   "switch_after": 0.1,   a cut changes this long after the previous cut's last glyph ends ...
   "switch_before": 0.34, ... and at the latest this long before the next cut's first glyph
   "switch_before_char": 0.16, ... or this long when the next cut shows its glyphs one by one (sync "char")
+  "voiced_sync": ["char"],  syncs treated like "char" above (shorts pass ["char", "word"]: words also come in with the voice)
   "hold_last": 0.25,     a sync "char" cut stays until its last glyph has been readable this long (if the next allows)
   "tail": 0.8,           the last lyric cut stays this long after its last glyph (unless a cut follows)
   "cuts": [
@@ -102,8 +103,10 @@ def make(cfg):
     before_char = float(cfg.get('switch_before_char', lead + 0.1))
     hold = float(cfg.get('hold_last', 0.25))
 
+    voiced = set(cfg.get('voiced_sync', ['char']))     # syncs whose glyphs / words come in with their voice
+
     def is_char(r):
-        return r['cut'].get('sync', defaults.get('sync')) == 'char'
+        return r['cut'].get('sync', defaults.get('sync')) in voiced
     rows = []
     for n, c in enumerate(cfg['cuts']):
         c = dict(c)

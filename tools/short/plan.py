@@ -37,7 +37,7 @@ import jz_spec                                         # noqa: E402
 SPACE = set(' \u3000\t')
 # Shorts safe area (fractions of 1080x1920): top 220 px, bottom 420 px, left 100 px, right 200 px in the lower half where
 # the buttons are (overseeros guide; YouTube publishes no exact figures). The upper right is free of buttons.
-SAFE = {'top': 0.115, 'bottom': 0.78, 'left': 0.06, 'right_low': 0.82, 'right_high': 0.94, 'split_y': 0.45}
+SAFE = {'top': 0.1146, 'bottom': 0.7812, 'left': 0.0926, 'right_low': 0.8148, 'right_high': 0.94, 'split_y': 0.45}
 VERTICAL_LAYOUTS = {'vcols', 'columnsBig', 'hanging'}
 
 
@@ -199,8 +199,10 @@ def make(cfg, base_dir='.'):
         if r['emph'] and r['first']:
             c['impact'] = True
         cuts_cfg.append(c)
+    # words and glyphs come in with their voice, so a screen needs no reading time before its first word, and the screen
+    # before it stays until its last word has been readable 0.25 s (jz_spec "voiced_sync")
     jcfg = {'timing': path(cfg['timing']), 'offset': 0, 'lead': pr.get('lead', 0.06), 'cuts': cuts_cfg,
-            'tail': cfg.get('tail', 0.8)}
+            'tail': cfg.get('tail', 0.8), 'voiced_sync': ['char', 'word']}
     spec, notes = jz_spec.make(jcfg)
     for c in spec['cuts']:
         if c['start'] < 0:
