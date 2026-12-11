@@ -50,8 +50,10 @@ def viterbi(logp, cols, blanks, allowed):
     col[1::2] = cols
     lo = np.zeros(S, dtype=np.int64)
     hi = np.full(S, T, dtype=np.int64)
-    for k, (a, b) in enumerate(allowed):
-        lo[2 * k + 1], hi[2 * k + 1] = a, b
+    for k, w in enumerate(allowed):
+        lo[2 * k + 1], hi[2 * k + 1] = w[0], w[1]
+        if len(w) > 2:                       # anchor: the blank before target k is over by then too
+            hi[2 * k] = min(hi[2 * k], w[2])
     skip = np.zeros(S, dtype=bool)
     skip[3::2] = col[3::2] != col[1:-2:2]
     bp = np.zeros((T, S), dtype=np.int8)
@@ -182,7 +184,28 @@ def main():
     if missing:
         print('no token for:', ''.join(sorted(set(missing))), file=sys.stderr)
     T = logp.shape[0]
-    path = viterbi(logp, cols, blanks, [(0, T)] * len(cols))
+    allowed = [[0, T, T] for _ in cols]
+    first_target = {}
+    for k, o in enumerate(owner):
+        if o[1] is not None:
+            first_target.setdefault(o, k)
+    for i, ln in enumerate(sheet['lines']):          # @time anchors of the sheet: the glyph starts within +-0.12 s
+        for gi, t in ln.get('anchors', []):
+            j = gi
+            while j < len(ln['glyphs']) and (i, j) not in first_target:
+                j += 1
+            k = first_target.get((i, j))
+            if k is None:
+                continue
+            f0, f1 = int((t - a.offset - 0.12) / fs), int((t - a.offset + 0.12) / fs)
+            allowed[k][0] = max(allowed[k][0], f0)
+            allowed[k][2] = min(allowed[k][2], f1)
+            for q in range(k - 1, -1, -1):           # every earlier target and blank is over by then
+                if allowed[q][1] <= f1:
+                    break
+                allowed[q][1] = f1
+                allowed[q][2] = min(allowed[q][2], f1)
+    path = viterbi(logp, cols, blanks, [tuple(x) for x in allowed])
     L = len(cols)
     st = np.full(L, -1); en = np.full(L, -1)
     for t, s in enumerate(path):

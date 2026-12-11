@@ -275,6 +275,23 @@ def glyph_readings(raw):
 CHORUS = re.compile(r'(サビ|chorus|hook|refrain)', re.I)
 
 
+ANCHOR = re.compile(r'@(?:(\d+):)?(\d+(?:\.\d+)?)\s?')
+
+
+def strip_anchors(s):
+    """'@22.5 Oh, @1:03.2 ooh' -> 'Oh, ooh' and [(display glyph index, seconds)]: the glyph after an anchor is sung at
+    that time (+-0.12 s). For words a speech model cannot place (vowel-only ad-libs such as "Oh, ooh-woah", humming,
+    a long held note before the word): listen once and write the time in front of the word."""
+    out, anchors, pos = '', [], 0
+    for m in ANCHOR.finditer(s):
+        out += s[pos:m.start()]
+        t = float(m.group(2)) + 60 * float(m.group(1) or 0)
+        anchors.append((len(parse_overrides(out)[0]), t))
+        pos = m.end()
+    out += s[pos:]
+    return out, anchors
+
+
 def read_sheet(path_or_text):
     """lyrics.txt -> {"lines": [{text, raw, sub, section, emph, group, glyphs: [[c, reading, lang]], lang}]}"""
     try:
@@ -305,10 +322,11 @@ def read_sheet(path_or_text):
         if gap and lines:
             group += 1
         gap = False
+        s, anchors = strip_anchors(s)
         text, gl = glyph_readings(s)
         langs = [g[2] for g in gl if g[1]]
         lines.append({'text': text, 'raw': s, 'sub': '', 'section': section, 'emph': emph or bool(CHORUS.search(section)),
-                      'group': group, 'glyphs': [list(g) for g in gl],
+                      'group': group, 'glyphs': [list(g) for g in gl], 'anchors': anchors,
                       'lang': 'en' if langs and langs.count('en') > len(langs) / 2 else 'ja'})
     return {'lines': lines}
 
