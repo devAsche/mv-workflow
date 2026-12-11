@@ -98,8 +98,9 @@ def zone_cost(name, box, shape, at, n_units, emph, vertical_ok, prev_zone, behin
     lm, _ = grid_mean(Lm, box)
     # the share of the head (face) area that falls inside the zone: touching the top of the hair costs little,
     # covering the face costs a lot
-    if behind:      # the singer will be in front of this lyric: overlapping the body is the point, the face still costs
-        cost = 1.5 * share_in(F, box) - 0.8 * pm + 0.8 * max(0.0, lm - 0.55) + (100 if shape == 'v' else 0)
+    if behind:      # the singer will be in front: the lyric should go partly behind the body (about a third of the
+        # zone), not under the head and not wholly behind a body that fills the zone (STAY test: invisible words)
+        cost = 4 * share_in(F, box) + 2 * abs(pm - 0.3) + 0.8 * max(0.0, lm - 0.55) + (100 if shape == 'v' else 0)
     else:
         cost = 6.0 * share_in(F, box) + 2.2 * pm + 0.8 * max(0.0, lm - 0.55)
     if shape == 'v' and not vertical_ok:
@@ -242,7 +243,7 @@ def make(cfg, base_dir='.'):
         c['zone'] = {'x': round(x0 * W), 'y': round(y0 * H), 'w': round((x1 - x0) * W), 'h': round((y1 - y0) * H), 'side': zname}
         c['layout'] = layout
         c['_zone_cost'] = round(costs[0][0], 3)
-        if behind and grid_mean(at[0], box)[0] >= 0.2:      # only where the singer really overlaps the lyric
+        if behind and 0.12 <= grid_mean(at[0], box)[0] <= 0.55:   # only where the singer partly overlaps the lyric
             c['behind'] = True
         prev_zone, prev_layout = zname, layout
     # translation lines: under (or over) the zone of the line's first screen, for the whole line

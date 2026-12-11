@@ -18,7 +18,7 @@
 //     a grey person matte).
 // Spec format: see pc/autopilot/mv/ae/jz/README.md.
 
-var MVJZ_VERSION = '0.2.0';
+var MVJZ_VERSION = '0.2.1';
 var MVJZ_IMG = {};
 
 function mvJzIsArr(o) { return Object.prototype.toString.call(o) === '[object Array]'; }
@@ -800,11 +800,11 @@ function mvJzCredits(comp, plan, spec) {
 // The lyric comp (JIZURA's build) goes over the footage in an outer comp, so JIZURA's global effects (frames on twos,
 // shake, slice warp) touch the lyric only. Scheme backgrounds, paper, base and vignette are turned off.
 function mvJzFootageOff(comp) {
-    var off = { 'JZ Background': 1, 'JZ Vignette': 1, 'JZ BG': 1, 'JZ Paper': 1 }, n = 0, i, j, seen = {};
+    var off = { 'JZ Background': 1, 'JZ Vignette': 1, 'JZ BG': 1, 'JZ Paper': 1 }, n = 0, seen = {};
     function walk(C) {
         if (seen[C.id]) return;
         seen[C.id] = true;
-        for (j = 1; j <= C.numLayers; j++) {
+        for (var j = 1; j <= C.numLayers; j++) {       // local j: the walk recurses (a shared j skipped most cuts)
             var L = C.layer(j);
             if (off[L.name] && L.enabled) { L.enabled = false; n++; }
             else if (L.source && L.source.numLayers != null) walk(L.source);
@@ -877,7 +877,7 @@ function mvJzSubs(comp, plan, spec) {
             var t0 = +u.start, t1 = +u.end, fi = u.fadeIn != null ? +u.fadeIn : 0.12, fo = u.fadeOut != null ? +u.fadeOut : 0.18;
             var L = jzText(ctx, String(u.text).replace(/\n/g, '\r'), { font: u.font || 'body', size: (u.size || 0.022) * H, color: u.color || sc.sub || sc.fg,
                 align: 'center', x: (u.x != null ? u.x : 0.5) * W, y: (u.y != null ? u.y : 0.6) * H, name: 'MV Sub ' + (i + 1),
-                maxW: (u.maxW || 0.84) * W, leading: (u.size || 0.022) * H * 1.45 });
+                maxW: (u.maxW || 0.84) * W, maxSize: (u.size || 0.022) * H, leading: (u.size || 0.022) * H * 1.45 });   // shrink to fit, never grow
             mvJzTag(L, 'MV_SUB'); jzNoGhost(L);
             L.inPoint = Math.max(0, t0 - fi); L.outPoint = Math.min(comp.duration, t1);
             var ds = jzEffect(L, 'ADBE Drop Shadow', 'MV Sub Shadow'); jzEP(ds, 2, 0.75 * 255); jzEP(ds, 4, 0); jzEP(ds, 5, 0.6 * (u.size || 0.022) * H);
