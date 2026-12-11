@@ -17,7 +17,8 @@
      "huge",
      "tile",
      "marquee",
-     "labels"
+     "labels",
+     "gloss"
     ],
     "bg": []
    }
@@ -646,8 +647,7 @@
      "center",
      "mixed",
      "stack",
-     "lowerThird",
-     "gloss"
+     "lowerThird"
     ],
     "enter": [
      "blur",
