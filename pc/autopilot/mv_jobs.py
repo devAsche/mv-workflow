@@ -31,7 +31,7 @@ TORCH_INDEX = "https://download.pytorch.org/whl/cu130"
 MV_PACKAGES = [
     ["torch", "torchaudio"],                       # installed from TORCH_INDEX (CUDA build)
     ["demucs==4.1.0", "stable-ts==2.19.1", "beat-this==1.1.0", "rotary-embedding-torch",
-     "librosa", "soundfile", "soxr", "transformers>=4.40"],
+     "librosa", "soundfile", "soxr", "transformers>=4.40", "pillow"],
 ]
 
 # CTC models mv_align may download and run (Hugging Face repo ids).
