@@ -63,6 +63,7 @@ def main():
     prev_line_end = {}
     for i, c in enumerate(cuts):
         T = c.get('chars') or []
+        words = []
         row = {'i': i, 'start': c['start'], 'end': c['end'], 'text': c['text'], 'sync': c.get('sync'), 'notes': []}
         if T:
             if c.get('sync'):
@@ -100,8 +101,9 @@ def main():
             nm = sum(moved)
             if nm:
                 row['notes'].append(f'{nm} glyph(s) shown early to stay readable (by up to {-min(d) - lead:.2f} s)')
-            if c['end'] - (T[-1] - lead) < hold - 0.001 and not nm:
-                row['notes'].append(f'last glyph readable only {c["end"] - (T[-1] - lead):.2f} s')
+            last = T[words[-1][0]] if c.get('sync') == 'word' and words else T[-1]   # a word is up with its first letter
+            if c['end'] - (last - lead) < hold - 0.001 and not nm:
+                row['notes'].append(f'last word readable only {c["end"] - (last - lead):.2f} s')
             if T[0] < c['start'] - 0.001:
                 row['notes'].append(f'first glyph sung {c["start"] - T[0]:.2f} s before the cut starts')
         z = c.get('zone')

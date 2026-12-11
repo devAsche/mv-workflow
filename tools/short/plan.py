@@ -47,12 +47,12 @@ def zones_for(safe=SAFE):
     RH, RL = safe['right_high'], safe['right_low']
     return {
         'top':      ((L, T, RH, 0.36), 'h'),
-        'upper':    ((L, 0.27, RH, 0.50), 'h'),
+        'upper':    ((L, 0.27, RL, 0.50), 'h'),       # reaches below split_y: keep clear of the buttons
         'middle':   ((L, 0.42, RL, 0.64), 'h'),
         'lower':    ((L, 0.56, RL, B), 'h'),
         'colLeft':  ((L, 0.16, 0.40, 0.74), 'v'),
-        'colRight': ((0.58, T, RH, 0.48), 'v'),
-        'bigUpper': ((L, T, RH, 0.55), 'big'),
+        'colRight': ((0.58, T, RH, safe['split_y']), 'v'),
+        'bigUpper': ((L, T, RL, 0.55), 'big'),
         'bigLower': ((L, 0.42, RL, B), 'big'),
     }
 
@@ -131,6 +131,8 @@ def split_line(line, lang, maxn, pause=0.6):
     units = sorted(set(u for u in units if 0 <= u < n))
     # hard breaks at long pauses
     hard = {k for k in range(1, n) if starts[k] - ends[k - 1] >= pause or starts[k] - starts[k - 1] >= pause + 0.4}
+    if lang == 'en':                                   # a held note inside a word (ooh-woah) never splits the word
+        hard &= set(units)
     bounds = sorted(set(units) | hard)
 
     def size(a, b):
