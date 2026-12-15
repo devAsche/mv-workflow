@@ -1,0 +1,189 @@
+"""redcut_parts.py - motion parts for the red / black / white "cut-heavy" vocaloid-MV look, as build_kinetic.jsx layers.
+
+Worked out on 2026-12-16 from a frame-by-frame study of a reference MV (24 fps): what happens on a cut, how the big
+lettering enters and leaves, the grey flicker, the red posterised silhouette, the white one-frame flash, the vertical
+self-displacement glitch, the letterbox. Song-neutral: no lyrics in here. Times are song seconds.
+
+Parts (each returns a list of layers, bottom first)
+  set_fps(fps)                          24 for this look (the reference is 24 fps; hard, slightly stepped motion)
+  letterbox(t0, t1, bar=0.036)          black bars top and bottom (3.6 % of the height each in the reference)
+  drift(t0, t1, ...)                    slow push of everything below (adjustment layer Transform): scale s0 -> s1, a little rotation
+  grey(t, frames=2)                     the whole frame drops to grey for a couple of frames (Tint 100 %) - used on both sides of a cut
+  flash(t, frames=1)                    a pure white frame (the reference puts one on the first frame of many intro cuts)
+  red_poster(t0, t1, level)             threshold to black / red (Threshold, then Tint black->black white->red)
+  vglitch(t0, t1, amount)               vertical self-displacement (the picture displaced by its own luminance, vertical only)
+  blade(word_geom, ...)                 big white lettering from blade_type geometry, hard-cut in, optional slide in / out
+  star4(x, y, r, ...)                   a 4-point star (concave diamond), white or black, with a 2-frame twinkle
+Effect parameters are addressed by matchName (AE UI is Japanese); the indices were read on the PC with fx_names.jsx.
+"""
+import math, random
+
+FPS = 24.0
+F = 1.0 / FPS
+W, H = 1920, 1080
+
+
+def set_fps(fps):
+    global FPS, F
+    FPS, F = float(fps), 1.0 / float(fps)
+
+
+def snapf(t):
+    return round(round(t * FPS) / FPS, 5)
+
+
+def adj(name, t0, t1, fx):
+    return {"name": name, "kind": "solid", "adjustLayer": True, "solid": {"color": "#ffffff"}, "t0": snapf(t0), "t1": snapf(t1), "fx": fx}
+
+
+def letterbox(t0, t1, name="letterbox", bar=0.036):
+    b = round(H * bar)
+    return [{"name": f"{name}_{k}", "kind": "shape", "t0": t0, "t1": t1,
+             "shape": {"rect": {"size": [W + 40, b * 2]}, "fill": "#000000"}, "tr": {"pos": [W / 2, y]}}
+            for k, y in (("top", 0), ("bot", H))]
+
+
+def drift(t0, t1, name, s0=100.0, s1=104.0, r0=0.0, r1=0.6, pos0=(W / 2, H / 2), pos1=None):
+    """Transform effect on an adjustment layer: everything below pushes in slowly (linear, never stops)."""
+    pos1 = pos1 or pos0
+    return [adj(name, t0, t1, [{"m": "ADBE Geometry2", "p": {
+        "ADBE Geometry2-0002": [[t0, list(pos0), "linear"], [t1, list(pos1), "linear"]],
+        "ADBE Geometry2-0003": [[t0, s0, "linear"], [t1, s1, "linear"]],
+        "ADBE Geometry2-0007": [[t0, r0, "linear"], [t1, r1, "linear"]]}}])]
+
+
+def grey(t, name, frames=2):
+    """Everything below goes grey for `frames` frames (Tint, amount 100 %)."""
+    return [adj(name, t, t + frames * F, [{"m": "ADBE Tint", "p": {"ADBE Tint-0003": 100}}])]
+
+
+def flash(t, name, frames=1, color="#ffffff"):
+    return [{"name": name, "kind": "solid", "solid": {"color": color}, "t0": snapf(t), "t1": snapf(t + frames * F)}]
+
+
+def red_poster(t0, t1, name, level=110, red="#e8001a"):
+    """Hard two-tone silhouette: Threshold then Tint (black stays black, white becomes red).
+    level is on the 0-255 scale of the effect panel; AE 25's scripting takes it as 0-1 (fx_names.jsx: default 0.5)."""
+    return [adj(name, t0, t1, [{"m": "ADBE Threshold2", "p": {"ADBE Threshold2-0001": round(level / 255.0, 4)}},
+                               {"m": "ADBE Tint", "p": {"ADBE Tint-0002": red, "ADBE Tint-0003": 100}}])]
+
+
+def vglitch(t0, t1, name, amount=(0, 400), layer_index=None):
+    """Self displacement, vertical only (frog96's 'self displacement map'): the picture below is displaced by its own
+    luminance. amount: max vertical displacement at t0 and at t1 (eased in)."""
+    # popup values (AE 25, checked with fx_names.jsx): 1 red 2 green 3 blue 4 alpha 5 luminance ... 11 off
+    p = {"ADBE Displacement Map-0002": 11,       # use for horizontal: off
+         "ADBE Displacement Map-0003": 0,        # max horizontal
+         "ADBE Displacement Map-0004": 5,        # use for vertical: luminance
+         "ADBE Displacement Map-0005": [[t0, amount[0], "in"], [t1, amount[1], "linear"]]}
+    if layer_index is not None:
+        p["ADBE Displacement Map-0001"] = layer_index
+    return [adj(name, t0, t1, [{"m": "ADBE Displacement Map", "p": p}])]
+
+
+def star4(x, y, r, name, t0, t1, color="#ffffff", waist=0.18, twinkle=None, rot=0):
+    """4-point star: tips at r, waist at r*waist (concave sides). twinkle: [t...] times where it pops 140 % for 2 frames."""
+    pts = []
+    for k in range(8):
+        a = math.pi / 4 * k - math.pi / 2
+        rr = r if k % 2 == 0 else r * waist
+        pts.append([round(rr * math.cos(a), 2), round(rr * math.sin(a), 2)])
+    L = {"name": name, "kind": "shape", "t0": t0, "t1": t1,
+         "shape": {"groups": [{"rings": [pts], "fill": color}]}, "tr": {"pos": [x, y], "rot": rot}}
+    if twinkle:
+        keys = [[t0, [100, 100], "hold"]]
+        for tt in twinkle:
+            keys += [[snapf(tt), [140, 140], "hold"], [snapf(tt + 2 * F), [100, 100], "hold"]]
+        L["tr"]["scale"] = keys
+    return [L]
+
+
+def rings_from(geom, dx, dy):
+    from shapely.geometry import Polygon
+    out = []
+    polys = [geom] if isinstance(geom, Polygon) else list(getattr(geom, "geoms", []))
+    for p in polys:
+        p = p.simplify(0.3)
+        out.append([[round(x - dx, 1), round(y - dy, 1)] for x, y in p.exterior.coords[:-1]])
+        out += [[[round(x - dx, 1), round(y - dy, 1)] for x, y in r.coords[:-1]] for r in p.interiors]
+    return [r for r in out if len(r) >= 3]
+
+
+def blade(geom, name, t0, t1, pos, color="#ffffff", slide_in=None, slide_out=None, jitter=0.0, seed=1):
+    """Lettering (blade_type geometry, y down, any origin) as one shape layer centred on pos. Hard cut in at t0.
+    slide_in: (dx, dy, frames) - comes from pos+(dx,dy) in `frames` frames (linear, frame-stepped like the reference).
+    slide_out: (dx, dy, frames) - leaves towards pos+(dx,dy) ending at t1. jitter: px of 1-frame position jitter (2 Hz)."""
+    minx, miny, maxx, maxy = geom.bounds
+    cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
+    L = {"name": name, "kind": "shape", "t0": snapf(t0), "t1": snapf(t1),
+         "shape": {"groups": [{"rings": rings_from(geom, cx, cy), "fill": color, "evenodd": True}]},
+         "tr": {"pos": list(pos)}}
+    keys = []
+    if slide_in:
+        dx, dy, n = slide_in
+        for i in range(n + 1):
+            u = i / n
+            keys.append([snapf(t0 + i * F), [pos[0] + dx * (1 - u), pos[1] + dy * (1 - u)], "hold"])
+    if jitter:
+        rnd = random.Random(seed)
+        tt = snapf(t0 + (slide_in[2] if slide_in else 0) * F)
+        end = t1 - (slide_out[2] if slide_out else 0) * F
+        while tt < end:
+            keys.append([tt, [pos[0] + rnd.uniform(-jitter, jitter), pos[1] + rnd.uniform(-jitter, jitter)], "hold"])
+            tt = snapf(tt + 0.5)
+    if slide_out:
+        dx, dy, n = slide_out
+        ts = t1 - n * F
+        for i in range(n + 1):
+            u = i / n
+            keys.append([snapf(ts + i * F), [pos[0] + dx * u, pos[1] + dy * u], "hold"])
+    if keys:
+        keys.sort(key=lambda k: k[0])
+        L["tr"]["pos"] = keys
+    return [L]
+
+
+# ------------------------------------------------------------------ card-suit cut-out banners (background shapes)
+def suit(kind, r):
+    """shapely polygon of a card suit centred on 0,0 (y down), about 2r tall."""
+    from shapely.geometry import Polygon, Point
+    from shapely.ops import unary_union
+    if kind == "diamond":
+        return Polygon([(0, -r), (0.72 * r, 0), (0, r), (-0.72 * r, 0)])
+    heart = Polygon([(16 * math.sin(t) ** 3 / 17 * r,
+                      -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17 * r)
+                     for t in [2 * math.pi * i / 72 for i in range(72)]])
+    if kind == "heart":
+        return heart
+    stem = Polygon([(-0.12 * r, 0.2 * r), (0.12 * r, 0.2 * r), (0.38 * r, 1.0 * r), (-0.38 * r, 1.0 * r)])
+    if kind == "spade":
+        from shapely import affinity
+        return unary_union([affinity.translate(affinity.scale(heart, 1, -1, origin=(0, 0)), 0, -0.15 * r), stem])
+    if kind == "club":
+        return unary_union([Point(0, -0.45 * r).buffer(0.42 * r), Point(-0.45 * r, 0.1 * r).buffer(0.42 * r),
+                            Point(0.45 * r, 0.1 * r).buffer(0.42 * r), stem])
+    raise ValueError(kind)
+
+
+def banner(name, t0, t1, poly, holes, color="#d4001c", pos=(0, 0), rot=0, sway=None):
+    """A big flat cloth shape (poly: [(x, y)...] in px) with card-suit holes [(kind, x, y, r, angle)], filled even-odd.
+    sway: (deg, period s) slow rotation swing."""
+    from shapely.geometry import Polygon
+    from shapely import affinity
+    from shapely.ops import unary_union
+    g = Polygon(poly)
+    cut = [affinity.rotate(affinity.translate(suit(k, r), x, y), a, origin=(x, y)) for k, x, y, r, a in holes]
+    if cut:
+        g = g.difference(unary_union(cut))
+    L = {"name": name, "kind": "shape", "t0": t0, "t1": t1,
+         "shape": {"groups": [{"rings": rings_from(g, 0, 0), "fill": color, "evenodd": True}]},
+         "tr": {"pos": list(pos), "rot": rot}}
+    if sway:
+        deg, per = sway
+        keys, tt = [], t0
+        while tt <= t1 + per / 2:
+            k = round((tt - t0) / (per / 2))
+            keys.append([round(tt, 4), rot + (deg if k % 2 else -deg), "inout"])
+            tt += per / 2
+        L["tr"]["rot"] = keys
+    return [L]
