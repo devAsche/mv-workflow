@@ -37,10 +37,10 @@ def gblur(px):
     return {"m": "ADBE Gaussian Blur 2", "p": {"ADBE Gaussian Blur 2-0001": px, "ADBE Gaussian Blur 2-0003": 1}}
 
 
-def tear_fx(t0, t1, height=(0, 70), width=140, speed=3.0):
-    """Vertical tearing (columns pushed up and down by different amounts): Wave Warp, noise wave, travelling
-    sideways so the displacement is vertical. Popup values (AE 25): wave type 8 = noise; pinning 1 = none."""
-    return {"m": "ADBE Wave Warp", "p": {"ADBE Wave Warp-0001": 8, "ADBE Wave Warp-0003": width, "ADBE Wave Warp-0004": 90,
+def tear_fx(t0, t1, height=(0, 60), width=90, speed=3.0, wave=2):
+    """Vertical tearing (columns pushed up and down): Wave Warp travelling sideways so the displacement is vertical.
+    wave 2 = square (chunky strips, closest to the reference), 8 = noise (thin strands). Pinning 1 = none (AE 25)."""
+    return {"m": "ADBE Wave Warp", "p": {"ADBE Wave Warp-0001": wave, "ADBE Wave Warp-0003": width, "ADBE Wave Warp-0004": 90,
                                          "ADBE Wave Warp-0005": speed, "ADBE Wave Warp-0006": 1,
                                          "ADBE Wave Warp-0002": [[snapf(t0), height[0], "hold"], [snapf(t0 + F), height[1] * 0.4, "hold"],
                                                                  [snapf(t0 + 2 * F), height[1], "hold"]]}}
@@ -210,3 +210,120 @@ def banner(name, t0, t1, poly, holes, color="#d4001c", pos=(0, 0), rot=0, sway=N
             tt += per / 2
         L["tr"]["rot"] = keys
     return [L]
+
+
+# ------------------------------------------------------------------ measured-motion parts (2026-12-16, second pass)
+def _interp(keys, t):
+    """piecewise-linear value of [(t, v), ...] (v a number or a tuple) at t; held before the first / after the last key."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    for (ta, va), (tb, vb) in zip(keys, keys[1:]):
+        if t <= tb:
+            u = (t - ta) / (tb - ta) if tb > ta else 1.0
+            if isinstance(va, (tuple, list)):
+                return tuple(a + (b - a) * u for a, b in zip(va, vb))
+            return va + (vb - va) * u
+    return keys[-1][1]
+
+
+def frames(t0, t1):
+    n = int(round((t1 - t0) * FPS))
+    return [snapf(t0 + i * F) for i in range(n + 1)]
+
+
+def glyphs(parts, name, t0, t1, pos, motion=None, fall=None, color="#ffffff", opacity=None, seed=1):
+    """One shape layer per glyph (blade_type.cell_word parts, baseline at y=0), so glyphs can leave one by one.
+    pos: (x of the word's left edge, y of its baseline) in comp px.
+    motion: [(t, (dx, dy)), ...] shared by every glyph, sampled on every frame (the reference steps on 24 fps frames).
+    fall: {"t": start, "spread": s, "accel": px/s^2, "order": "random" | "left" | "right", "dx": px/s} - each glyph starts
+          to drop at t + its share of spread and accelerates down (y = a/2 * dt^2) until it is off screen.
+    opacity: K for every glyph (e.g. a one-frame ghost before a cut)."""
+    rnd = random.Random(seed)
+    n = len(parts)
+    order = list(range(n))
+    if fall and fall.get("order") == "random":
+        rnd.shuffle(order)
+    elif fall and fall.get("order") == "right":
+        order = order[::-1]
+    starts = {}
+    if fall:
+        for rank, gi in enumerate(order):
+            starts[gi] = fall["t"] + (fall.get("spread", 0.0) * (rank / max(1, n - 1))) + rnd.uniform(0, fall.get("jitter", 0.0))
+    out = []
+    for gi, (ch, g, box) in enumerate(parts):
+        minx, miny, maxx, maxy = g.bounds
+        cx, cy = (minx + maxx) / 2, (miny + maxy) / 2
+        keys = []
+        for t in frames(t0, t1):
+            dx, dy = _interp(motion, t) if motion else (0.0, 0.0)
+            if fall and t > starts[gi]:
+                dt = t - starts[gi]
+                dy += 0.5 * fall["accel"] * dt * dt
+                dx += fall.get("dx", 0.0) * dt
+            keys.append([t, [round(pos[0] + cx + dx, 2), round(pos[1] + cy + dy, 2)], "linear"])
+        L = {"name": f"{name}_{gi}", "kind": "shape", "t0": snapf(t0), "t1": snapf(t1),
+             "shape": {"groups": [{"rings": rings_from(g, cx, cy), "fill": color, "evenodd": True}]},
+             "tr": {"pos": keys}}
+        if opacity is not None:
+            L["tr"]["opacity"] = opacity
+        out.append(L)
+    return out
+
+
+def vlines(name, t0, nframes, seed=1, color="#d0102a", n=40, opacity=55, wmax=3.0, y0=0, y1=None, xr=(0, None)):
+    """Thin vertical streaks over the whole frame, a new random set on every frame (the reference's grey cut frames)."""
+    rnd = random.Random(seed)
+    y1 = H if y1 is None else y1
+    xa, xb = xr[0], (W if xr[1] is None else xr[1])
+    out = []
+    for i in range(nframes):
+        rings = []
+        for _ in range(n):
+            x = rnd.uniform(xa, xb); w = rnd.uniform(0.8, wmax)
+            ya = rnd.uniform(y0, y0 + (y1 - y0) * 0.4); yb = rnd.uniform(ya + (y1 - y0) * 0.3, y1)
+            rings.append([[round(x, 1), round(ya, 1)], [round(x + w, 1), round(ya, 1)], [round(x + w, 1), round(yb, 1)], [round(x, 1), round(yb, 1)]])
+        out.append({"name": f"{name}_{i}", "kind": "shape", "t0": snapf(t0 + i * F), "t1": snapf(t0 + (i + 1) * F),
+                    "shape": {"groups": [{"rings": rings, "fill": color}]}, "tr": {"opacity": opacity}})
+    return out
+
+
+def sparks(name, t0, t1, boxes, seed=1, colors=("#9a4dff", "#5a5cff"), every=2, prob=0.75, per=4, length=(120, 320),
+           sw=2.0, glow=True):
+    """Thin jagged electric lines (random walks with sharp turns) that flicker: a new set every `every` frames, sometimes
+    none. boxes: [(x0, y0, x1, y1), ...] where they may appear (the background areas)."""
+    rnd = random.Random(seed)
+    out, t, k = [], t0, 0
+    while t < t1 - 1e-6:
+        te = min(t1, snapf(t + every * F))
+        if rnd.random() < prob:
+            groups = []
+            for _ in range(per):
+                x0, y0, x1, y1 = rnd.choice(boxes)
+                x, y = rnd.uniform(x0, x1), rnd.uniform(y0, y1)
+                ang = rnd.uniform(0, 2 * math.pi); pts = [[round(x, 1), round(y, 1)]]
+                total = rnd.uniform(*length); s = 0.0
+                while s < total:
+                    ang += rnd.choice([-1, 1]) * rnd.uniform(0.6, 1.6) if rnd.random() < 0.45 else rnd.uniform(-0.3, 0.3)
+                    step = rnd.uniform(5, 14)
+                    x += math.cos(ang) * step; y += math.sin(ang) * step; s += step
+                    pts.append([round(x, 1), round(y, 1)])
+                groups.append({"rings": [pts], "open": True, "fill": None, "stroke": rnd.choice(colors), "sw": sw})
+            L = {"name": f"{name}_{k}", "kind": "shape", "t0": snapf(t), "t1": te, "blend": "add", "shape": {"groups": groups}}
+            if glow:
+                L["fx"] = [{"m": "ADBE Glo2", "p": {"ADBE Glo2-0002": 60, "ADBE Glo2-0003": 9, "ADBE Glo2-0004": 1.6}}]
+            out.append(L)
+        t, k = te, k + 1
+    return out
+
+
+def cam(name, t0, t1, anchor, scale_keys, rot_keys, jitter=1.2, seed=3):
+    """The whole illustration below moves as one picture (Transform on an adjustment layer): scale and rotation keys
+    [(t, v)...] interpolated per frame, plus a fresh random offset of up to `jitter` px on every frame (hand-held shake)."""
+    rnd = random.Random(seed)
+    pk, sk, rk = [], [], []
+    for t in frames(t0, t1):
+        pk.append([t, [round(anchor[0] + rnd.uniform(-jitter, jitter), 2), round(anchor[1] + rnd.uniform(-jitter, jitter), 2)], "linear"])
+        sk.append([t, round(_interp(scale_keys, t), 3), "linear"])
+        rk.append([t, round(_interp(rot_keys, t), 3), "linear"])
+    return [adj(name, t0, t1, [{"m": "ADBE Geometry2", "p": {"ADBE Geometry2-0001": list(anchor), "ADBE Geometry2-0002": pk,
+                                                             "ADBE Geometry2-0003": sk, "ADBE Geometry2-0007": rk}}])]
