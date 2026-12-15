@@ -231,13 +231,26 @@ def frames(t0, t1):
     return [snapf(t0 + i * F) for i in range(n + 1)]
 
 
-def glyphs(parts, name, t0, t1, pos, motion=None, fall=None, color="#ffffff", opacity=None, seed=1):
+def _uncam(q, t, under):
+    """Where to put a point in layer space so that, after the cam() Transform above it, it lands on screen point q."""
+    ax, ay = under["anchor"]
+    s = _interp(under["scale"], t) / 100.0
+    th = math.radians(-_interp(under["rot"], t))
+    dx, dy = (q[0] - ax) / s, (q[1] - ay) / s
+    return (ax + dx * math.cos(th) - dy * math.sin(th), ay + dx * math.sin(th) + dy * math.cos(th))
+
+
+def glyphs(parts, name, t0, t1, pos, motion=None, fall=None, color="#ffffff", opacity=None, seed=1, under=None, mb=False):
     """One shape layer per glyph (blade_type.cell_word parts, baseline at y=0), so glyphs can leave one by one.
     pos: (x of the word's left edge, y of its baseline) in comp px.
     motion: [(t, (dx, dy)), ...] shared by every glyph, sampled on every frame (the reference steps on 24 fps frames).
     fall: {"t": start, "spread": s, "accel": px/s^2, "order": "random" | "left" | "right", "dx": px/s} - each glyph starts
           to drop at t + its share of spread and accelerates down (y = a/2 * dt^2) until it is off screen.
-    opacity: K for every glyph (e.g. a one-frame ghost before a cut)."""
+          or {"table": [(t, dy), ...], "lag": s per rank, "order": ...} - a measured drop curve, each glyph lagging by rank.
+    opacity: K for every glyph (e.g. a one-frame ghost before a cut).
+    under: {"anchor", "scale", "rot"} of a cam() layer ABOVE these glyphs: positions are mapped back so the glyphs still
+           land on the measured screen positions (the word sits behind the character but moves on its own).
+    mb: motion blur on (the reference's falling glyphs smear)."""
     rnd = random.Random(seed)
     n = len(parts)
     order = list(range(n))
@@ -246,7 +259,10 @@ def glyphs(parts, name, t0, t1, pos, motion=None, fall=None, color="#ffffff", op
     elif fall and fall.get("order") == "right":
         order = order[::-1]
     starts = {}
-    if fall:
+    if fall and "table" in fall:
+        for rank, gi in enumerate(order):
+            starts[gi] = rank * fall.get("lag", 0.0)
+    elif fall:
         for rank, gi in enumerate(order):
             starts[gi] = fall["t"] + (fall.get("spread", 0.0) * (rank / max(1, n - 1))) + rnd.uniform(0, fall.get("jitter", 0.0))
     out = []
@@ -256,16 +272,23 @@ def glyphs(parts, name, t0, t1, pos, motion=None, fall=None, color="#ffffff", op
         keys = []
         for t in frames(t0, t1):
             dx, dy = _interp(motion, t) if motion else (0.0, 0.0)
-            if fall and t > starts[gi]:
+            if fall and "table" in fall:
+                dy += _interp(fall["table"], t - starts[gi])
+            elif fall and t > starts[gi]:
                 dt = t - starts[gi]
                 dy += 0.5 * fall["accel"] * dt * dt
                 dx += fall.get("dx", 0.0) * dt
-            keys.append([t, [round(pos[0] + cx + dx, 2), round(pos[1] + cy + dy, 2)], "linear"])
+            q = (pos[0] + cx + dx, pos[1] + cy + dy)
+            if under:
+                q = _uncam(q, t, under)
+            keys.append([t, [round(q[0], 2), round(q[1], 2)], "linear"])
         L = {"name": f"{name}_{gi}", "kind": "shape", "t0": snapf(t0), "t1": snapf(t1),
              "shape": {"groups": [{"rings": rings_from(g, cx, cy), "fill": color, "evenodd": True}]},
              "tr": {"pos": keys}}
         if opacity is not None:
             L["tr"]["opacity"] = opacity
+        if mb:
+            L["motionBlur"] = True
         out.append(L)
     return out
 
@@ -283,12 +306,12 @@ def vlines(name, t0, nframes, seed=1, color="#d0102a", n=40, opacity=55, wmax=3.
             ya = rnd.uniform(y0, y0 + (y1 - y0) * 0.4); yb = rnd.uniform(ya + (y1 - y0) * 0.3, y1)
             rings.append([[round(x, 1), round(ya, 1)], [round(x + w, 1), round(ya, 1)], [round(x + w, 1), round(yb, 1)], [round(x, 1), round(yb, 1)]])
         out.append({"name": f"{name}_{i}", "kind": "shape", "t0": snapf(t0 + i * F), "t1": snapf(t0 + (i + 1) * F),
-                    "shape": {"groups": [{"rings": rings, "fill": color}]}, "tr": {"opacity": opacity}})
+                    "shape": {"groups": [{"rings": rings, "fill": color}]}, "tr": {"pos": [0, 0], "opacity": opacity}})
     return out
 
 
 def sparks(name, t0, t1, boxes, seed=1, colors=("#9a4dff", "#5a5cff"), every=2, prob=0.75, per=4, length=(120, 320),
-           sw=2.0, glow=True):
+           sw=2.0, glow=True, blend="add"):
     """Thin jagged electric lines (random walks with sharp turns) that flicker: a new set every `every` frames, sometimes
     none. boxes: [(x0, y0, x1, y1), ...] where they may appear (the background areas)."""
     rnd = random.Random(seed)
@@ -308,7 +331,9 @@ def sparks(name, t0, t1, boxes, seed=1, colors=("#9a4dff", "#5a5cff"), every=2, 
                     x += math.cos(ang) * step; y += math.sin(ang) * step; s += step
                     pts.append([round(x, 1), round(y, 1)])
                 groups.append({"rings": [pts], "open": True, "fill": None, "stroke": rnd.choice(colors), "sw": sw})
-            L = {"name": f"{name}_{k}", "kind": "shape", "t0": snapf(t), "t1": te, "blend": "add", "shape": {"groups": groups}}
+            L = {"name": f"{name}_{k}", "kind": "shape", "t0": snapf(t), "t1": te, "shape": {"groups": groups}, "tr": {"pos": [0, 0]}}
+            if blend != "normal":
+                L["blend"] = blend
             if glow:
                 L["fx"] = [{"m": "ADBE Glo2", "p": {"ADBE Glo2-0002": 60, "ADBE Glo2-0003": 9, "ADBE Glo2-0004": 1.6}}]
             out.append(L)
@@ -327,3 +352,22 @@ def cam(name, t0, t1, anchor, scale_keys, rot_keys, jitter=1.2, seed=3):
         rk.append([t, round(_interp(rot_keys, t), 3), "linear"])
     return [adj(name, t0, t1, [{"m": "ADBE Geometry2", "p": {"ADBE Geometry2-0001": list(anchor), "ADBE Geometry2-0002": pk,
                                                              "ADBE Geometry2-0003": sk, "ADBE Geometry2-0007": rk}}])]
+
+
+def noise_tex(name, t0, t1, color="#8a46ff", scale=45, contrast=260, bright=-38, complexity=7, step=2, seed=1,
+              opacity=85, matte=None, blend=None, ftype=5):
+    """Marbled turbulent noise tinted one colour, re-drawn every `step` frames (Fractal Noise evolution jumps), for the
+    textured patches the reference paints into the dark parts of its background. matte: {layer, kind} to keep it there."""
+    L = {"name": name, "kind": "solid", "solid": {"color": "#000000"}, "t0": snapf(t0), "t1": snapf(t1),
+         "tr": {"opacity": opacity},
+         "fx": [{"m": "ADBE Fractal Noise", "p": {
+             "ADBE Fractal Noise-0001": ftype, "ADBE Fractal Noise-0004": contrast, "ADBE Fractal Noise-0005": bright,
+             "ADBE Fractal Noise-0010": scale, "ADBE Fractal Noise-0015": complexity,
+             "ADBE Fractal Noise-0023": {"expr": f"Math.floor(time*{FPS}/{step})*137+{seed * 53}", "value": 0},
+             "ADBE Fractal Noise-0027": seed}},
+             {"m": "ADBE Tint", "p": {"ADBE Tint-0001": "#000000", "ADBE Tint-0002": color, "ADBE Tint-0003": 100}}]}
+    if matte:
+        L["matte"] = matte
+    if blend:
+        L["blend"] = blend
+    return [L]
