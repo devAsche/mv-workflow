@@ -12,6 +12,7 @@ Parts (each returns a list of layers, bottom first)
   flash(t, frames=1)                    a pure white frame (the reference puts one on the first frame of many intro cuts)
   red_poster(t0, t1, level)             threshold to black / red (Threshold, then Tint black->black white->red)
   vglitch(t0, t1, amount)               vertical self-displacement (the picture displaced by its own luminance, vertical only)
+  tear_fx(t0, t1, height)               vertical tearing in strips (Wave Warp noise) for one layer, e.g. a word as it leaves
   blade(word_geom, ...)                 big white lettering from blade_type geometry, hard-cut in, optional slide in / out
   star4(x, y, r, ...)                   a 4-point star (concave diamond), white or black, with a 2-frame twinkle
 Effect parameters are addressed by matchName (AE UI is Japanese); the indices were read on the PC with fx_names.jsx.
@@ -30,6 +31,19 @@ def set_fps(fps):
 
 def snapf(t):
     return round(round(t * FPS) / FPS, 5)
+
+
+def gblur(px):
+    return {"m": "ADBE Gaussian Blur 2", "p": {"ADBE Gaussian Blur 2-0001": px, "ADBE Gaussian Blur 2-0003": 1}}
+
+
+def tear_fx(t0, t1, height=(0, 70), width=140, speed=3.0):
+    """Vertical tearing (columns pushed up and down by different amounts): Wave Warp, noise wave, travelling
+    sideways so the displacement is vertical. Popup values (AE 25): wave type 8 = noise; pinning 1 = none."""
+    return {"m": "ADBE Wave Warp", "p": {"ADBE Wave Warp-0001": 8, "ADBE Wave Warp-0003": width, "ADBE Wave Warp-0004": 90,
+                                         "ADBE Wave Warp-0005": speed, "ADBE Wave Warp-0006": 1,
+                                         "ADBE Wave Warp-0002": [[snapf(t0), height[0], "hold"], [snapf(t0 + F), height[1] * 0.4, "hold"],
+                                                                 [snapf(t0 + 2 * F), height[1], "hold"]]}}
 
 
 def adj(name, t0, t1, fx):
@@ -61,10 +75,12 @@ def flash(t, name, frames=1, color="#ffffff"):
     return [{"name": name, "kind": "solid", "solid": {"color": color}, "t0": snapf(t), "t1": snapf(t + frames * F)}]
 
 
-def red_poster(t0, t1, name, level=110, red="#e8001a"):
+def red_poster(t0, t1, name, level=110, red="#e8001a", blur=0):
     """Hard two-tone silhouette: Threshold then Tint (black stays black, white becomes red).
-    level is on the 0-255 scale of the effect panel; AE 25's scripting takes it as 0-1 (fx_names.jsx: default 0.5)."""
-    return [adj(name, t0, t1, [{"m": "ADBE Threshold2", "p": {"ADBE Threshold2-0001": round(level / 255.0, 4)}},
+    level is on the 0-255 scale of the effect panel; AE 25's scripting takes it as 0-1 (fx_names.jsx: default 0.5).
+    blur: px of Gaussian blur before the threshold, so the shapes come out chunky (the reference's look) and not line art."""
+    pre = [gblur(blur)] if blur else []
+    return [adj(name, t0, t1, pre + [{"m": "ADBE Threshold2", "p": {"ADBE Threshold2-0001": round(level / 255.0, 4)}},
                                {"m": "ADBE Tint", "p": {"ADBE Tint-0002": red, "ADBE Tint-0003": 100}}])]
 
 
@@ -81,7 +97,7 @@ def vglitch(t0, t1, name, amount=(0, 400), layer_index=None):
     return [adj(name, t0, t1, [{"m": "ADBE Displacement Map", "p": p}])]
 
 
-def star4(x, y, r, name, t0, t1, color="#ffffff", waist=0.18, twinkle=None, rot=0):
+def star4(x, y, r, name, t0, t1, color="#ffffff", waist=0.18, twinkle=None, rot=0, blur=0):
     """4-point star: tips at r, waist at r*waist (concave sides). twinkle: [t...] times where it pops 140 % for 2 frames."""
     pts = []
     for k in range(8):
@@ -90,6 +106,8 @@ def star4(x, y, r, name, t0, t1, color="#ffffff", waist=0.18, twinkle=None, rot=
         pts.append([round(rr * math.cos(a), 2), round(rr * math.sin(a), 2)])
     L = {"name": name, "kind": "shape", "t0": t0, "t1": t1,
          "shape": {"groups": [{"rings": [pts], "fill": color}]}, "tr": {"pos": [x, y], "rot": rot}}
+    if blur:
+        L["fx"] = [gblur(blur)]
     if twinkle:
         keys = [[t0, [100, 100], "hold"]]
         for tt in twinkle:
@@ -109,7 +127,7 @@ def rings_from(geom, dx, dy):
     return [r for r in out if len(r) >= 3]
 
 
-def blade(geom, name, t0, t1, pos, color="#ffffff", slide_in=None, slide_out=None, jitter=0.0, seed=1):
+def blade(geom, name, t0, t1, pos, color="#ffffff", slide_in=None, slide_out=None, jitter=0.0, seed=1, tear_out=None):
     """Lettering (blade_type geometry, y down, any origin) as one shape layer centred on pos. Hard cut in at t0.
     slide_in: (dx, dy, frames) - comes from pos+(dx,dy) in `frames` frames (linear, frame-stepped like the reference).
     slide_out: (dx, dy, frames) - leaves towards pos+(dx,dy) ending at t1. jitter: px of 1-frame position jitter (2 Hz)."""
@@ -140,6 +158,9 @@ def blade(geom, name, t0, t1, pos, color="#ffffff", slide_in=None, slide_out=Non
     if keys:
         keys.sort(key=lambda k: k[0])
         L["tr"]["pos"] = keys
+    if tear_out:                                   # (frames, height px): the word tears into vertical strips as it leaves
+        n, hgt = tear_out
+        L["fx"] = [tear_fx(t1 - n * F, t1, (0, hgt))]
     return [L]
 
 
@@ -165,7 +186,7 @@ def suit(kind, r):
     raise ValueError(kind)
 
 
-def banner(name, t0, t1, poly, holes, color="#d4001c", pos=(0, 0), rot=0, sway=None):
+def banner(name, t0, t1, poly, holes, color="#d4001c", pos=(0, 0), rot=0, sway=None, blur=0):
     """A big flat cloth shape (poly: [(x, y)...] in px) with card-suit holes [(kind, x, y, r, angle)], filled even-odd.
     sway: (deg, period s) slow rotation swing."""
     from shapely.geometry import Polygon
@@ -178,6 +199,8 @@ def banner(name, t0, t1, poly, holes, color="#d4001c", pos=(0, 0), rot=0, sway=N
     L = {"name": name, "kind": "shape", "t0": t0, "t1": t1,
          "shape": {"groups": [{"rings": rings_from(g, 0, 0), "fill": color, "evenodd": True}]},
          "tr": {"pos": list(pos), "rot": rot}}
+    if blur:
+        L["fx"] = [gblur(blur)]
     if sway:
         deg, per = sway
         keys, tt = [], t0
