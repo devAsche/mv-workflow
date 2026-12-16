@@ -60,9 +60,9 @@ def text_mask(text, font_path, size, pad, tracking=0.0, shear=0.0, aa=True):
         d.text((pad + cx, pad - top), c, font=f, fill=255)
     a = np.asarray(im).astype(np.float32) / 255.0
     bounds = [(pad + xs[i], pad + (xs[i + 1] if i + 1 < len(xs) else adv)) for i in range(len(text))]
-    if shear:
+    if shear:  # italic: the top leans right, the baseline stays put
         yb = pad + (bot - top)
-        a = ndi.affine_transform(a, [[1, 0], [-shear, 1]], offset=[0, shear * yb], order=1)
+        a = ndi.affine_transform(a, [[1, 0], [shear, 1]], offset=[0, -shear * yb], order=1)
     return a, bounds
 
 
@@ -493,3 +493,41 @@ def pockets(text, font_path, size, colors=("#f703ae", "#141014"), divider="#e5b8
         return c.straight()
     out = _finish(body, layers, bounds, True)
     return out
+
+
+def banner(text, font_path, size, ink="#ffffff", band="#0a0008", rule="#ffffff", shear=0.18, tracking=0.0, seed=5,
+           tilt=0.0, per_glyph=False):
+    """white italic letters on a black slanted band with ragged brushed ends and thin white rules along it
+    (the credit band of the 脳内777 jacket)."""
+    rng = np.random.default_rng(seed)
+    pad = int(size * 0.9)
+    m, bounds = text_mask(text, font_path, size, pad, tracking, shear)
+    H, W = m.shape
+    ys, xs = np.nonzero(m > 0.5)
+    y0, y1 = ys.min() - size * 0.22, ys.max() + size * 0.22
+    x0, x1 = xs.min() - size * 0.45, xs.max() + size * 0.45
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sl = ((y0 + y1) / 2 - yy) * shear                      # the band's ends lean with the letters
+    edge = ndi.gaussian_filter1d(rng.normal(0, 1, H).astype(np.float32), 2.0) * size * 0.06
+    inside_x = (xx - sl >= x0 + edge[:, None]) & (xx - sl <= x1 - edge[::-1, None])
+    inside_y = (yy >= y0) & (yy <= y1)
+    b = (inside_x & inside_y).astype(np.float32)
+    # dry-brush streaks along the band near its ends
+    streak = ndi.gaussian_filter(rng.random((H, W)).astype(np.float32), (0.8, 18))
+    endzone = np.clip(1 - np.minimum(np.abs(xx - sl - x0), np.abs(xx - sl - x1)) / (size * 0.5), 0, 1)
+    b = np.clip(b - (streak < 0.47) * endzone * b, 0, 1)
+    b = ndi.gaussian_filter(b, 0.7)
+    lw = max(2, int(size * 0.035))
+    rules = np.zeros_like(b)
+    for yc in (y0 - size * 0.08, y1 + size * 0.08):
+        rules[int(yc):int(yc) + lw, :] = 1
+    rules *= ((xx - sl >= x0 + size * 0.15) & (xx - sl <= x1 - size * 0.15)).astype(np.float32)
+
+    def layers(cm, gi=None):
+        c = _Comp(m.shape)
+        if gi in (None, 0):
+            c.over(_hex(band), b * 0.92)
+            c.over(_hex(rule), rules * 0.9)
+        c.over(_hex(ink), m * cm)
+        return c.straight()
+    return _finish(m, layers, bounds, per_glyph)
