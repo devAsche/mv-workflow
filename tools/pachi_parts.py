@@ -84,6 +84,53 @@ def reel_window(out_back, out_front, w, h, n=3, gap=26, col_w=320, colour=(24, 6
     return [x0 + i * (col_w + gap) + col_w / 2 for i in range(n)]
 
 
+def hold_ball(out, kind, size=120):
+    """one 保留 ball (the queued spins shown under a pachinko screen): kind white / blue / green / red / gold / rainbow.
+    A ball with a black rim, a soft highlight top-left; gold is a metal gradient, rainbow sweeps the hue round."""
+    import colorsys
+    import numpy as np
+    from PIL import Image
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    c = (size - 1) / 2.0
+    r = np.hypot(xx - c, yy - c)
+    R = size * 0.43
+    base = {"white": (235, 235, 240), "blue": (40, 110, 255), "green": (40, 210, 80), "red": (232, 0, 26)}
+    rgb = np.zeros((size, size, 3), np.float32)
+    if kind in base:
+        rgb[:] = base[kind]
+    elif kind == "gold":
+        v = (yy - (c - R)) / (2 * R)
+        stops = [(0, (255, 251, 224)), (0.3, (255, 200, 40)), (0.52, (122, 60, 0)), (0.62, (255, 216, 74)), (1, (184, 106, 0))]
+        for ch in range(3):
+            rgb[..., ch] = np.interp(v, [s_[0] for s_ in stops], [s_[1][ch] for s_ in stops])
+    elif kind == "rainbow":
+        ang = (np.arctan2(yy - c, xx - c) / (2 * np.pi)) % 1.0
+        for (i, j), a_ in np.ndenumerate(ang):
+            rgb[i, j] = [255 * v_ for v_ in colorsys.hsv_to_rgb(float(a_), 0.85, 1.0)]
+    else:
+        raise ValueError(kind)
+    shade = np.clip(1.0 - 0.35 * (r / R) ** 2, 0, 1)[..., None]                       # darker towards the rim
+    hl = np.exp(-((xx - (c - R * 0.38)) ** 2 + (yy - (c - R * 0.42)) ** 2) / (2 * (R * 0.22) ** 2))[..., None]
+    rgb = np.clip(rgb * shade + 255 * 0.85 * hl, 0, 255)
+    rim = (r > R - size * 0.05) & (r <= R)
+    rgb[rim] = 0
+    a = np.clip((R + 0.5 - r), 0, 1) * 255
+    Image.fromarray(np.dstack([rgb, a]).astype(np.uint8), "RGBA").save(out)
+
+
+def rainbow_frame(out, w=960, h=540, angle=20):
+    """a full-frame rainbow (hue sweeps across, tilted by `angle` degrees) for the レインボー flash on a big hit."""
+    import colorsys
+    import numpy as np
+    from PIL import Image
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    t = (xx * math.cos(math.radians(angle)) + yy * math.sin(math.radians(angle)))
+    t = (t - t.min()) / (t.max() - t.min()) * 0.83                                    # red .. violet
+    lut = np.array([[255 * v for v in colorsys.hsv_to_rgb(k / 255 * 0.83, 0.9, 1.0)] for k in range(256)], np.uint8)
+    rgb = lut[np.clip((t / 0.83 * 255).astype(int), 0, 255)]
+    Image.fromarray(np.dstack([rgb, np.full((h, w), 255, np.uint8)]), "RGBA").save(out)
+
+
 # ------------------------------------------------------------------ layers
 def reels(name, t0, t1, cols, strip_paths, strip_size, window, cell_h=190, speed=5200.0, back=None, front=None,
           blur=60, bounce=0.22, center=None):
