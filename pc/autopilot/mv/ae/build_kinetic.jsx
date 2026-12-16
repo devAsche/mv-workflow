@@ -14,7 +14,8 @@
 //   "out" (fast start, long settle), "in", "inout", "linear", "hold", "snap" (very fast start: the 初速最速 of lyric motion)
 // layer = {name, kind: "solid" | "shape" | "text" | "image" | "null" | "adjust", t0, t1, parent: name, threeD, blend,
 //          solid: {color, w, h},
-//          shape: {groups: [{rings: [[[x, y]...]...], fill, stroke, sw, open, evenodd}], rect: {size, round}, ellipse: {size},
+//          shape: {groups: [{rings: [[[x, y]...]...], curves: [{v, i, o, closed}], fill, stroke, sw, open, evenodd}],
+//                  rect: {size, round}, ellipse: {size},
 //                  fill, stroke, sw, trim: {start: K, end: K, offset: K}, dash: [len, gap]},
 //          write: {word (hand.json entry), pos, h, width, color, times: [song time per char], durs | dur, drips, rough, taper},
 //          text: {str, font, size, fill, stroke, sw, tracking, hscale, vscale, vertical, justify: "left"|"center"|"right", leading,
@@ -25,6 +26,7 @@
 //          matte: {layer: name, kind: "alpha" | "alphaInv" | "luma" | "lumaInv"},
 //          motionBlur: true, adjustLayer: true, hidden: true (video off, still usable as a track matte)}
 // image.start: song time at which the file's time 0 plays (footage of a short). 2026-12-12
+// curves: true Beziers (vertices, in/out tangents relative to the vertex) from Illustrator lettering, non-zero fill. 2026-12-16
 // Any K may also be {expr: "AE expression", value: K} (value set first, then the expression). 2026-12-04 (NEON ADDICTION).
 (function () {
     var P = MVJOB.params, OFF = P.offset || 0, t0run = new Date().getTime();
@@ -131,11 +133,19 @@
         for (gi = 0; S.groups && gi < S.groups.length; gi++) {
             var G = S.groups[gi];
             v = addGroup("g" + gi);
-            for (var ri = 0; ri < G.rings.length; ri++) {
+            for (var ri = 0; G.rings && ri < G.rings.length; ri++) {
                 var sh = new Shape();
                 sh.vertices = G.rings[ri];
                 sh.closed = !G.open;
                 v.addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(sh);
+            }
+            for (var ci = 0; G.curves && ci < G.curves.length; ci++) {      // Illustrator Beziers (tools/ai_letters.py)
+                var cv = G.curves[ci], shc = new Shape();
+                shc.vertices = cv.v;
+                shc.inTangents = cv.i;
+                shc.outTangents = cv.o;
+                shc.closed = cv.closed !== false;
+                v.addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(shc);
             }
             paint(v, G.fill === undefined ? S.fill : G.fill, G.stroke === undefined ? S.stroke : G.stroke, G.sw || S.sw, G.evenodd);
         }

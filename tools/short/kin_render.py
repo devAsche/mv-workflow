@@ -161,6 +161,24 @@ class R:
                 path.close()
         return path
 
+    @staticmethod
+    def curve_path(curves):
+        """build_kinetic "curves" (Illustrator Beziers: vertices, in/out tangents relative to the vertex), non-zero fill."""
+        path = skia.Path()
+        for c in curves:
+            v, i, o = c["v"], c["i"], c["o"]
+            n = len(v)
+            if not n:
+                continue
+            path.moveTo(*v[0])
+            segs = n if c.get("closed", True) else n - 1
+            for k in range(segs):
+                a, b = k, (k + 1) % n
+                path.cubicTo(v[a][0] + o[a][0], v[a][1] + o[a][1], v[b][0] + i[b][0], v[b][1] + i[b][1], v[b][0], v[b][1])
+            if c.get("closed", True):
+                path.close()
+        return path
+
     def draw_shape(self, cv, o, t):
         S = o["shape"]
         trim = None
@@ -191,6 +209,16 @@ class R:
                 cv.drawOval(r, skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style, StrokeWidth=val(S.get("sw", 2), t),
                                           Color=col(val(S["stroke"], t))))
         for G in groups:
+            if G.get("curves"):
+                path = self.curve_path(G["curves"])
+                fill, stroke = G.get("fill", S.get("fill")), G.get("stroke", S.get("stroke"))
+                if fill:
+                    cv.drawPath(path, skia.Paint(AntiAlias=True, Color=col(val(fill, t))))
+                if stroke:
+                    cv.drawPath(path, skia.Paint(AntiAlias=True, Style=skia.Paint.kStroke_Style,
+                                                 StrokeWidth=val(G.get("sw") or S.get("sw") or 2, t), Color=col(val(stroke, t))))
+                if not G.get("rings"):
+                    continue
             fill = G.get("fill", S.get("fill"))
             stroke = G.get("stroke", S.get("stroke"))
             sw = G.get("sw") or S.get("sw") or 2
