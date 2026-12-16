@@ -289,7 +289,7 @@
                 var th = chh * (small ? (C.small_h || 0.62) : 1), tw = cw * (small ? (C.small_w || 0.85) : 1);
                 var bb = gl[g].geometricBounds, gw = bb[2] - bb[0], gh = bb[1] - bb[3];
                 var fy = keep ? fyMed * 0.55 : th / Math.max(gh, 1e-3);           // marks: thinner than the ordinary strokes
-                if (narrow) tw = gw * fy + 0.06 * size;                           // ！ ？: same scale both ways, own width
+                if (narrow) { x += 0.1 * size; tw = gw * fy + 0.06 * size; }      // ！ ？: same scale both ways, own width, apart
                 var fx = narrow ? fy : tw / Math.max(gw, 1e-3);
                 gl[g].resize(fx * 100, fy * 100, true, true, true, true, 100, Transformation.BOTTOMLEFT);
                 bb = gl[g].geometricBounds;
