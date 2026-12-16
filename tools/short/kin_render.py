@@ -327,6 +327,9 @@ class R:
         for o in self.P["layers"]:
             if o.get("hidden") or not self.alive(o, t) or (o["name"] in mattes and not o.get("matte_visible")):
                 continue
+            if o.get("adjustLayer"):              # adjustment layers (Transform, Wave Warp ...) are not drawn here
+                self.warn("adjustment layer %s not applied" % o["name"].split("_")[0])
+                continue
             if o.get("blend") and o["blend"] not in ("normal",):
                 self.warn("blend %s drawn as normal" % o["blend"])
             img = self.layer_image(o, t)

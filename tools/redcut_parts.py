@@ -371,3 +371,30 @@ def noise_tex(name, t0, t1, color="#8a46ff", scale=45, contrast=260, bright=-38,
     if blend:
         L["blend"] = blend
     return [L]
+
+
+# ------------------------------------------------------------------ radio noise (脳内777 intro, 2026-12-16)
+def htear_fx(t0, heights, band=60, wave=8, speed=0.0):
+    """Horizontal tearing (rows pushed sideways): Wave Warp travelling up, so the displacement is horizontal.
+    heights: px of displacement on each frame from t0 (hold keys), e.g. (140, 70, 20, 0)."""
+    keys = [[snapf(t0 + i * F), h, "hold"] for i, h in enumerate(heights)]
+    return {"m": "ADBE Wave Warp", "p": {"ADBE Wave Warp-0001": wave, "ADBE Wave Warp-0003": band, "ADBE Wave Warp-0004": 0,
+                                         "ADBE Wave Warp-0005": speed, "ADBE Wave Warp-0006": 1, "ADBE Wave Warp-0002": keys}}
+
+
+def radio_noise(t, name, frames_dir, seq=("full", "bands", "bands"), tear=(160, 90, 40, 12, 0), roll=3, seed=1,
+                opacity=(100, 85, 70), sep="\\"):
+    """A radio / analogue-TV noise hit on a cut at t (song s): noise frames from tools/noise_frames.py (half size, shown
+    200 %), one per frame in `seq`, then `roll` frames of faint roll bars; the picture below tears sideways (tear px per
+    frame). Put it ABOVE the shots it should cover; the tear is an adjustment layer, so it bends everything below."""
+    rnd = random.Random(seed)
+    out = [adj(f"{name}_tear", t, t + len(tear) * F, [htear_fx(t, tear)])]
+    kinds = list(seq) + ["roll"] * roll
+    for i, kind in enumerate(kinds):
+        k = rnd.randrange(6)
+        op = opacity[i] if i < len(opacity) else 60
+        out.append({"name": f"{name}_n{i}", "kind": "image", "t0": snapf(t + i * F), "t1": snapf(t + (i + 1) * F),
+                    "image": {"path": f"{frames_dir}{sep}noise_{kind}_{k:02d}.png", "fit": [W, H]},
+                    "tr": {"scale": [200, 200], "opacity": op,
+                           "pos": [W / 2 + rnd.uniform(-30, 30), H / 2 + rnd.uniform(-12, 12)]}})
+    return out
