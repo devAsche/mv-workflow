@@ -46,6 +46,7 @@
     app.coordinateSystem = CoordinateSystem.DOCUMENTCOORDINATESYSTEM;
     var SMALL = "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ";
     var KEEP = "ー－―〜～・…一";
+    var NARROW = "！？!?";   // cell fitting keeps their own shape (stretched to the cell width they read as a bar)
 
     function hexColor(hex) {
         hex = String(hex).replace("#", "");
@@ -284,10 +285,13 @@
             var fyMed = fys.length ? fys[Math.floor(fys.length / 2)] : 1;
             for (var g = 0; g < gl.length; g++) {
                 var ch = chars[g] || "", small = SMALL.indexOf(ch) >= 0, keep = KEEP.indexOf(ch) >= 0;
+                var narrow = NARROW.indexOf(ch) >= 0;
                 var th = chh * (small ? (C.small_h || 0.62) : 1), tw = cw * (small ? (C.small_w || 0.85) : 1);
                 var bb = gl[g].geometricBounds, gw = bb[2] - bb[0], gh = bb[1] - bb[3];
                 var fy = keep ? fyMed * 0.55 : th / Math.max(gh, 1e-3);           // marks: thinner than the ordinary strokes
-                gl[g].resize(tw / Math.max(gw, 1e-3) * 100, fy * 100, true, true, true, true, 100, Transformation.BOTTOMLEFT);
+                if (narrow) tw = gw * fy + 0.06 * size;                           // ！ ？: same scale both ways, own width
+                var fx = narrow ? fy : tw / Math.max(gw, 1e-3);
+                gl[g].resize(fx * 100, fy * 100, true, true, true, true, 100, Transformation.BOTTOMLEFT);
                 bb = gl[g].geometricBounds;
                 var yb = keep ? oy + chh / 2 - (bb[1] - bb[3]) / 2 : oy;          // marks sit on the middle of the cell
                 gl[g].translate(x - bb[0], yb - bb[3]);
