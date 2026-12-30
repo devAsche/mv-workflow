@@ -8,7 +8,15 @@ per = int(sys.argv[6]) if len(sys.argv) > 6 else 36
 s0 = int(sys.argv[7]) if len(sys.argv) > 7 else 0
 s1 = int(sys.argv[8]) if len(sys.argv) > 8 else 10**9
 cap = cv2.VideoCapture(src); fps = cap.get(cv2.CAP_PROP_FPS)
-F = ImageFont.truetype("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf", 16)
+def _jpfont(size):
+    # Linux (cloud) first, then the fonts every Windows 11 PC has
+    for p in ("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(p, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+F = _jpfont(16)
 frames = []; i = 0
 while True:
     ok, f = cap.read()

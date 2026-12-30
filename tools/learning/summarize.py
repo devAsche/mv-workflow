@@ -54,7 +54,15 @@ summ = {
 json.dump(summ, open(os.path.join(out, "summary.json"), "w"), ensure_ascii=False, indent=1)
 json.dump({"tempo": tempo, "beats": [round(float(b), 3) for b in beats]}, open(os.path.join(out, "beats.json"), "w"))
 # shot sheet: one thumb per shot (at 40% into the shot), label start time & beats
-F = ImageFont.truetype("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf", 15)
+def _jpfont(size):
+    # Linux (cloud) first, then the fonts every Windows 11 PC has
+    for p in ("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(p, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+F = _jpfont(15)
 cap = cv2.VideoCapture(src)
 tw, cols, per = 288, 6, 42
 thumbs = []

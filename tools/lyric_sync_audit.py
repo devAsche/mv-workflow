@@ -22,6 +22,19 @@ import sys
 
 import numpy as np
 
+
+def _jpfont(size):
+    # Linux (cloud) first, then the fonts every Windows 11 PC has
+    from PIL import ImageFont
+    for p in ("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
+              "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/msgothic.ttc"):
+        try:
+            return ImageFont.truetype(p, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
 F = 1 / 24
 
 
@@ -81,11 +94,7 @@ def sheet(wav, timing, evfile, out, ranges):
     tc = json.load(open(timing, encoding="utf-8"))
     chars = [(c["start"], c["c"]) for ln in tc["lines"] for c in ln.get("chars", []) if c["c"].strip()]
     ev = json.load(open(evfile, encoding="utf-8"))
-    try:
-        fj = ImageFont.truetype("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 15)
-        fs = ImageFont.truetype("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 12)
-    except OSError:
-        fj = fs = ImageFont.load_default()
+    fj, fs = _jpfont(15), _jpfont(12)
     W, H, TOP, BOT = 1900, 170, 22, 40
     ims = []
     for t0, t1 in ranges:
