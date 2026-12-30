@@ -1,0 +1,63 @@
+{
+ "1": {
+  "class_type": "BEN3ModelLoader",
+  "inputs": {
+   "model_name": "ben3_fp16.safetensors",
+   "precision": "auto",
+   "image_size": 1024
+  }
+ },
+ "2": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "ben3_in.png"
+  }
+ },
+ "3": {
+  "class_type": "BEN3RemoveBackground",
+  "inputs": {
+   "ben3_model": [
+    "1",
+    0
+   ],
+   "images": [
+    "2",
+    0
+   ],
+   "batch_size": 1,
+   "background": "transparent",
+   "custom_color_hex": "#00FF00",
+   "invert_mask": false,
+   "keep_model_loaded": false
+  }
+ },
+ "4": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "3",
+    0
+   ],
+   "filename_prefix": "ben3/cut_rgba"
+  }
+ },
+ "5": {
+  "class_type": "MaskToImage",
+  "inputs": {
+   "mask": [
+    "3",
+    1
+   ]
+  }
+ },
+ "6": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "5",
+    0
+   ],
+   "filename_prefix": "ben3/cut_mask"
+  }
+ }
+}
