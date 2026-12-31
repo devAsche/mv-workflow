@@ -24,6 +24,10 @@ Sunoで作った曲のミュージックビデオを、Claudeと凌さんのPC�
 | `palette_check.py` | 書き出し、絵の候補 | 基準の色から外れる色の割合（色が外れる／混ざりもの）。`--derive` で基準の1枚から色の基準を測る |
 | `qa_contrast.py` | 歌詞ありの書き出し | 歌詞の文字と周りのコントラスト比 |
 | `analyze_mv.py` | 参考MVと比べるとき | カット、ショットの長さ、拍との一致、コマの一覧 |
+| `flash_check.py` | 書き出し、下見 | 明滅。1秒の中で、画面の4分の1以上が明暗を3往復より多く繰り返す所（WCAG 2.3.1・ITU-R BT.1702 の考え方の近似） |
+| `kin_preview.py` | AE に渡す前 | `build_kinetic.jsx` の層の表を PC だけで描く下見（動画・コマの一覧。差・加算などの合成と調整レイヤーの一部に対応） |
+
+作る側の部品: `cutout/cut_refine.py`（BEN3 の形と灰色背景の色差で髪の隙間まで抜き、顔の影や金具の透けを埋める）、`cutout/cut_sway.py`（切り抜きの髪とコートだけを風で揺らし、色と形の mp4 にする）、`glass_shatter.py`（画面がガラスのように割れて飛ぶクリップ）。
 
 Remotion（`remotion/`）は2026-11-10までの方式で、今は使っていません。
 
@@ -41,7 +45,7 @@ Remotion（`remotion/`）は2026-11-10までの方式で、今は使っていま
 | `pc/autopilot/start_runner_icon.bat` | デスクトップのアイコンから押す起動ファイル。`runner.py` がすでに動いていれば何もしないので、二重起動にならない |
 | `pc/autopilot/patches/` | ランナー本体（runner.py）への変更点。広告用のジョブには手を入れていない |
 | `pc/comfy_graphs/` | ComfyUIのAPI形式ワークフロー（H3 Image の参照1枚 `h3_image_ref1_v1.json` と参照なし `h3_image_t2i_v1.json`、Qwen Image 2.1 GGUF、BEN3 の背景抜き `ben3_cutout_v1.json`。入れ方と使い方は `ben3.md`） |
-| `pc/prompts/` | 画像生成の指示文の型 |
+| `pc/prompts/` | 画像と動画の生成の指示文の型（H3 動画は `h3_video.md`、グラフは `h3_i2v_full/turbo/sing_v1.json`） |
 | `tools/` | 点検の道具（上の表） |
 | `remotion/` | 合成と歌詞モーション。`timing.json` と絵コンテ `plan.json` から書き出す（詳しくは `remotion/README.md`） |
 
