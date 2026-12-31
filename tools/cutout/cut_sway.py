@@ -21,8 +21,12 @@ def make(src, prefix, H=1728, secs=4.0, **o):
         m = np.zeros((H, W), np.float32); m[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)] = 1; amp *= 1 - cv2.GaussianBlur(m, (0, 0), H * .03)
     th = np.radians(P["wind"]); wx, wy = np.cos(th), np.sin(th); s = d * P["waves"] * 2 * np.pi; per = Y / H * 3.1 + X / W * 1.7
     # colour bled outside the shape so the moving edge never shows the old background
-    solid = (al > .9).astype(np.uint8); fill = rgb.copy(); inv = 1 - solid
-    _, lab = cv2.distanceTransformWithLabels(inv, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); idx = np.zeros(lab.max() + 1, np.int64); ys, xs = np.where(solid > 0); idx[lab[ys, xs]] = ys * W + xs; fill = rgb.reshape(-1, 3)[idx[lab]].reshape(H, W, 3); fill = np.where(solid[..., None] > 0, rgb, fill)
+    # 縁の外は、近くの色（形の濃さを重みにした平均）でなめらかに埋める。境目を閾値で切ると、縁に櫛や点の筋が出る
+    fill = None
+    for g in (1.0, 2.5, 7, 22, 70):
+        q = max(1, int(g / 4)); wq = cv2.GaussianBlur(cv2.resize(al, (W // q, H // q), interpolation=cv2.INTER_AREA), (0, 0), g / q); cq = cv2.GaussianBlur(cv2.resize(rgb * al[..., None], (W // q, H // q), interpolation=cv2.INTER_AREA), (0, 0), g / q)
+        b = cv2.resize(cq / np.maximum(wq, 1e-5)[..., None], (W, H), interpolation=cv2.INTER_LINEAR); ok = np.clip(cv2.resize(wq, (W, H), interpolation=cv2.INTER_LINEAR) * 8 - .4, 0, 1)[..., None]; fill, got = (b * ok, ok) if fill is None else (fill + b * ok * (1 - got), got + ok * (1 - got))
+    own = np.clip((al - .10) / .45, 0, 1); own = (own * own * (3 - 2 * own))[..., None]; fill = rgb * own + fill / np.maximum(got, 1e-4) * (1 - own)
     enc = [subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", pf, "-s", f"{W}x{H}", "-r", "24", "-i", "-", "-c:v", "libx264", "-crf", "13", "-preset", "medium", "-pix_fmt", "yuv420p", f"{prefix}_{n}.mp4"], stdin=subprocess.PIPE) for pf, n in (("bgr24", "c"), ("gray", "m"))]
     n = int(secs * 12)
     for i in range(n):
