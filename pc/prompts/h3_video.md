@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `pc/comfy_graphs/h3_i2v_full_v1.json` | 速いカメラ・写実。turbo なし、`steps` 18〜22、`res_multistep`＋`simple` | 約17分（22ステップ、1ステップ約42秒） |
 | `pc/comfy_graphs/h3_i2v_turbo_v1.json` | 絵柄のある絵の小さな動き、早回しの人の流れ。8ステップの LoRA | 約7分（124コマは約6分20秒） |
-| `pc/comfy_graphs/h3_i2v_sing_v1.json` | 歌唱。実際のボーカルを `MiniMaxH3AddGuide` の audio に入れ、口を声に合わせる | 未計測（この版で追記） |
+| `pc/comfy_graphs/h3_i2v_sing_v1.json` | 歌唱。実際のボーカルを `MiniMaxH3AddGuide` の audio に入れ、口を声に合わせる | 90コマ 約4分20秒、107コマ 約5分10秒 |
 
 ## 入れる値
 
@@ -33,3 +33,12 @@ non_diegetic_music: N/A
 - 最初のコマの絵に、端の動きのぶれと消失点の鮮明さを描き込ませておくと、動画もその速度感を引き継ぐ。
 - 「The speed never drops.」のように、最後まで速いことを書く。止まる・漂うを防げた。
 - 遅い所は、連番を光の流れ（optical flow）で補間しながら早回しにし、1コマの中で 3〜6 回混ぜて動きのぶれを足すと、曲の当たりに合わせられる。
+
+## 昼と夜の対
+
+同じ場所の夜と朝を作るときは、夜の最初のコマを参照画像にして「Exactly the same place, the same camera position and the same perspective as in <Picture 1>, but at daybreak」と H3 Image で描き直し、同じ動きの指示文で動画にする。街の形とカメラの動きがそろい、曲の前半と後半で対になる。
+
+## AE に渡すとき
+
+- 動画は別名で書き終えてから置き換える。書きかけの mp4 を AE が読むとジョブが失敗し、未保存のプロジェクトが残って次のジョブも止まる。
+- 絵柄のある動画に混じる余計な色（看板など）は、色設計が決まっている曲では白黒に落としてから色を付け直す。
